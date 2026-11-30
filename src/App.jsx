@@ -471,7 +471,13 @@ const atualizarStatusVIP = useCallback(async () => {
             if (dados.treinoIA) setTreinoIAPescado(dados.treinoIA);
             if (dados.peso) {
                 const saude = calcularSaude(dados.peso, dados.altura, dados.idade);
-                setPerfil(prev => ({ ...prev, nome: dados.nome || prev.nome, peso: String(dados.peso), altura: String(dados.altura), meta: dados.meta || prev.meta, ...saude, ...numerosDoServidor(dados) }));
+                // ✅ Depois de uma reavaliação, o painel já mostra peso, objetivo, dias, nível e lesões novos
+                setPerfil(prev => ({
+                    ...prev, nome: dados.nome || prev.nome, peso: String(dados.peso), altura: String(dados.altura), meta: dados.meta || prev.meta,
+                    nivel: dados.nivel || prev.nivel, diasTreino: dados.diasTreino || prev.diasTreino,
+                    horarioTreino: dados.horarioTreino ?? prev.horarioTreino, lesoes: dados.lesoes ?? prev.lesoes,
+                    ...saude, ...numerosDoServidor(dados)
+                }));
             }
         }
     } catch (err) { console.error("Erro ao sincronizar VIP:", err); }

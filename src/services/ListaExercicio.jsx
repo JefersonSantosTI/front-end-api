@@ -10,6 +10,41 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
   const [gifAtivo, setGifAtivo] = useState(null);
 
   const [planoSemanalIA, setPlanoSemanalIA] = useState([]);
+  // ✅ Reavaliação: atualiza peso/objetivo/dias/lesões antes de gerar o treino novo
+  const [reavaliacao, setReavaliacao] = useState(null);
+  const [resultadoReavaliacao, setResultadoReavaliacao] = useState(null);
+  const abrirReavaliacao = () => {
+    setReavaliacao({
+      peso: String(perfil?.peso || "").replace(".", ","),
+      meta: /hipertrof/i.test(perfil?.meta) ? "Hipertrofia" : /manuten/i.test(perfil?.meta) ? "Manutenção" : "Emagrecimento",
+      diasTreino: String(perfil?.diasTreino || "5").match(/\d+/)?.[0] || "5",
+      nivel: perfil?.nivel || "Intermediário",
+      lesoes: perfil?.lesoes || "",
+      horarioTreino: perfil?.horarioTreino || "",
+    });
+    setResultadoReavaliacao(null);
+    setEtapaIA('reavaliar');
+  };
+
+  const enviarReavaliacao = async (e) => {
+    e.preventDefault();
+    setCarregandoIA(true);
+    try {
+      const response = await fetch(`${API_URL}/usuarios/reavaliar`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ whatsapp, ...reavaliacao, diasTreino: `${reavaliacao.diasTreino}` })
+      });
+      const dados = await response.json().catch(() => ({}));
+      if (!response.ok || !Array.isArray(dados.treinoSemanal)) return alert(dados.erro || "Não foi possível reavaliar agora.");
+      setPlanoSemanalIA(dados.treinoSemanal);
+      setFaseTreino(dados.fase || "Plano Elite IA");
+      const temHoje = dados.treinoSemanal.some(t => t.dia === diaAtualSistema && t.exercicios?.length);
+      setDiaSelecionado(temHoje ? diaAtualSistema : dados.treinoSemanal[0]?.dia);
+      setResultadoReavaliacao(dados);
+      setEtapaIA('resultado_reavaliacao');
+    } catch { alert("Erro de conexão."); } finally { setCarregandoIA(false); }
+  };
   const [diaSelecionado, setDiaSelecionado] = useState("");
 
   const diasSemanas = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
@@ -152,14 +187,119 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
         </div>
       )}
 
-      {modalidade === 'ia' && etapaIA === 'escolher_objetivo' ? (
+      {modalidade === 'ia' && etapaIA === 'reavaliar' && reavaliacao ? (
+        <form onSubmit={enviarReavaliacao} className="flex flex-col gap-4 pb-10 max-w-md w-full mx-auto">
+          <div className="text-center">
+            <div className={`text-5xl mb-2 ${carregandoIA ? 'animate-pulse' : ''}`}>📋</div>
+            <h2 className="text-xl font-black uppercase tracking-tighter">{carregandoIA ? "Recalculando seu plano..." : "Reavaliação"}</h2>
+            <p className="text-xs text-gray-400 mt-1">Atualize seus dados: a IA recalcula calorias, água e monta um treino novo.</p>
+          </div>
+
+          <label className="text-[11px] font-black uppercase text-gray-400">Peso de hoje (kg)
+            <input required inputMode="decimal" value={reavaliacao.peso} onChange={e => setReavaliacao({ ...reavaliacao, peso: e.target.value })}
+              className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white text-lg font-black text-center outline-none focus:border-sky-500" placeholder="Ex.: 95,4" />
+          </label>
+
+          <div>
+            <p className="text-[11px] font-black uppercase text-gray-400 mb-1">Objetivo agora</p>
+            <div className="grid grid-cols-3 gap-2">
+              {[["Emagrecimento", "🔥"], ["Hipertrofia", "💪"], ["Manutenção", "⚖️"]].map(([valor, icone]) => (
+                <button type="button" key={valor} onClick={() => setReavaliacao({ ...reavaliacao, meta: valor })}
+                  className={`p-3 rounded-xl text-[11px] font-black uppercase ${reavaliacao.meta === valor ? "bg-sky-600 text-white" : "bg-gray-800 text-gray-300"}`}>{icone}<br />{valor}</button>
+              ))}
+            </div>
+          </div>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="text-[11px] font-black uppercase text-gray-400">Dias por semana
+              <select value={reavaliacao.diasTreino} onChange={e => setReavaliacao({ ...reavaliacao, diasTreino: e.target.value })}
+                className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white font-black outline-none focus:border-sky-500">
+                {["2", "3", "4", "5", "6"].map(d => <option key={d} value={d}>{d} dias</option>)}
+              </select>
+            </label>
+            <label className="text-[11px] font-black uppercase text-gray-400">Nível
+              <select value={reavaliacao.nivel} onChange={e => setReavaliacao({ ...reavaliacao, nivel: e.target.value })}
+                className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white font-black outline-none focus:border-sky-500">
+                {["Iniciante", "Intermediário", "Avançado"].map(n => <option key={n}>{n}</option>)}
+              </select>
+            </label>
+          </div>
+
+          <label className="text-[11px] font-black uppercase text-gray-400">Horário do treino
+            <input type="time" value={reavaliacao.horarioTreino} onChange={e => setReavaliacao({ ...reavaliacao, horarioTreino: e.target.value })}
+              className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white font-black outline-none focus:border-sky-500" />
+          </label>
+
+          <label className="text-[11px] font-black uppercase text-gray-400">Lesões ou dores
+            <input value={reavaliacao.lesoes} onChange={e => setReavaliacao({ ...reavaliacao, lesoes: e.target.value })}
+              className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white font-bold outline-none focus:border-sky-500" placeholder="Ex.: joelho direito, lombar (ou deixe vazio)" />
+          </label>
+
+          <button disabled={carregandoIA} className="w-full bg-sky-600 p-5 rounded-[1.5rem] font-black uppercase italic shadow-lg shadow-sky-900/50 active:scale-95 transition-all disabled:opacity-60">
+            {carregandoIA ? "⏳ A IA está montando..." : "🤖 Recalcular meu plano"}
+          </button>
+          <button type="button" disabled={carregandoIA} onClick={() => setEtapaIA(planoSemanalIA.length ? 'treino_ia' : 'escolher_objetivo')} className="text-xs font-black uppercase text-gray-400">Cancelar</button>
+        </form>
+      ) : modalidade === 'ia' && etapaIA === 'resultado_reavaliacao' && resultadoReavaliacao ? (
+        <div className="flex flex-col gap-4 pb-10 max-w-md w-full mx-auto">
+          <div className="text-center">
+            <div className="text-5xl mb-2">📊</div>
+            <h2 className="text-xl font-black uppercase tracking-tighter">Seu plano foi atualizado</h2>
+          </div>
+          <div className="grid grid-cols-3 gap-2 text-center">
+            {[
+              ["Peso", `${String(resultadoReavaliacao.antes.peso).replace(".", ",")} kg`, `${String(resultadoReavaliacao.depois.peso).replace(".", ",")} kg`],
+              ["Calorias", `${resultadoReavaliacao.antes.calorias ?? "--"}`, `${resultadoReavaliacao.depois.calorias ?? "--"} kcal`],
+              ["Água", `${resultadoReavaliacao.antes.aguaLitros ?? "--"} L`, `${resultadoReavaliacao.depois.aguaLitros ?? "--"} L`],
+            ].map(([rotulo, antes, depois]) => (
+              <div key={rotulo} className="bg-gray-900 border border-gray-800 rounded-xl p-3">
+                <p className="text-[10px] font-black uppercase text-gray-400">{rotulo}</p>
+                <p className="text-[11px] text-gray-500 line-through">{antes}</p>
+                <p className="text-sm font-black text-white">{depois}</p>
+              </div>
+            ))}
+          </div>
+          {resultadoReavaliacao.antes.meta !== resultadoReavaliacao.depois.meta && (
+            <p className="text-xs text-center font-bold text-sky-300">Objetivo: {resultadoReavaliacao.antes.meta} → {resultadoReavaliacao.depois.meta}</p>
+          )}
+          <div className="bg-sky-600/10 border border-sky-500/30 rounded-2xl p-4">
+            <p className="text-sm font-bold text-gray-100">{resultadoReavaliacao.sugestao}</p>
+          </div>
+          {resultadoReavaliacao.exerciciosRemovidosPorLesao?.length > 0 && (
+            <p className="text-[11px] text-amber-300 font-bold">🩹 Evitados por lesão: {resultadoReavaliacao.exerciciosRemovidosPorLesao.join(", ")}</p>
+          )}
+          <p className="text-[11px] text-gray-400">🍽️ Para o cardápio novo, abra o <b>Chat & Consultoria</b> e peça: "monte meu cardápio novo". Ele já usa o peso e o objetivo atualizados.</p>
+          <button onClick={() => setEtapaIA('treino_ia')} className="w-full bg-sky-600 p-5 rounded-[1.5rem] font-black uppercase italic shadow-lg shadow-sky-900/50 active:scale-95 transition-all">🏋️ Ver meu novo treino</button>
+        </div>
+      ) : modalidade === 'ia' && etapaIA === 'escolher_objetivo' ? (
         <div className="flex-1 flex flex-col justify-center gap-6">
           <div className="text-center mb-4">
             <div className={`text-6xl mb-4 ${carregandoIA ? 'animate-pulse' : ''}`}>🤖</div>
             <h2 className="text-2xl font-black uppercase tracking-tighter">{carregandoIA ? "Calculando..." : "Defina seu Foco"}</h2>
           </div>
-          <button disabled={carregandoIA} onClick={() => gerarTreinoIA("Hipertrofia")} className="w-full bg-sky-600 p-8 rounded-[2rem] font-black uppercase italic shadow-lg shadow-sky-900/50 active:scale-95 transition-all text-lg">💪 Hipertrofia</button>
-          <button disabled={carregandoIA} onClick={() => gerarTreinoIA("Emagrecimento")} className="w-full bg-white/10 border border-white/20 p-8 rounded-[2rem] font-black uppercase italic active:scale-95 transition-all text-lg">🔥 Emagrecimento</button>
+          {/* ✅ Mostra o que a IA vai usar do cadastro (dias, nível, lesões) */}
+          <div className="bg-gray-900 border border-sky-500/30 rounded-2xl p-4 text-center -mt-2">
+            <p className="text-[10px] text-sky-400 uppercase font-black tracking-widest mb-1">A IA vai usar o seu cadastro</p>
+            <p className="text-sm font-bold text-gray-200">
+              {String(perfil?.diasTreino || "5").match(/\d+/)?.[0] || 5} dias/semana · {perfil?.nivel || "Intermediário"}
+              {perfil?.lesoes && !/^\s*(nenhuma?|n[aã]o)?\s*$/i.test(perfil.lesoes) ? ` · Protege: ${perfil.lesoes}` : " · Sem lesões"}
+            </p>
+            <p className="text-[10px] text-gray-500 mt-1">Para mudar dias, nível ou lesões, edite seu perfil antes de gerar.</p>
+          </div>
+          {[
+            { valor: "Hipertrofia", rotulo: "💪 Hipertrofia" },
+            { valor: "Emagrecimento", rotulo: "🔥 Emagrecimento" },
+          ].map(({ valor, rotulo }) => {
+            const doCadastro = new RegExp(valor.slice(0, 6), "i").test(String(perfil?.meta || ""));
+            return (
+              <button key={valor} disabled={carregandoIA} onClick={() => gerarTreinoIA(valor)}
+                className={`w-full p-8 rounded-[2rem] font-black uppercase italic active:scale-95 transition-all text-lg ${doCadastro ? "bg-sky-600 shadow-lg shadow-sky-900/50" : "bg-white/10 border border-white/20"}`}>
+                {rotulo}
+                {doCadastro && <span className="block text-[10px] not-italic tracking-widest mt-1 opacity-90">✓ Seu objetivo no cadastro</span>}
+              </button>
+            );
+          })}
+          <p className="text-[10px] text-center text-gray-500">O cardápio do chat segue o objetivo do cadastro. Se escolher outro aqui, só o treino muda.</p>
         </div>
       ) : (
         <div className="flex flex-col gap-5 pb-10">
@@ -167,7 +307,12 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
             <>
               <div className="bg-gray-900 border border-sky-500/30 p-4 rounded-[1.5rem] mb-2 text-center">
                 <p className="text-xs text-sky-400 uppercase font-black tracking-widest mb-1">Planejamento Ativo</p>
-                <h4 className="text-base font-black uppercase italic">{faseTreino}</h4>
+                <h4 className="text-base font-black uppercase italic">{faseTreino || "Plano Elite IA"}</h4>
+                {/* ✅ Treino salvo de uma versão antiga (sem descanso): convida a refazer */}
+                {!planoSemanalIA.some(d => (d.exercicios || []).some(e => e.descanso)) && (
+                  <p className="text-[11px] text-amber-300 font-bold mt-2">⚠️ Este treino é de uma versão antiga. Gere um novo: agora com tempo de descanso, semana equilibrada e proteção para lesões.</p>
+                )}
+                <button onClick={abrirReavaliacao} className="mt-3 text-[11px] font-black uppercase tracking-wider text-sky-300 border border-sky-500/40 rounded-full px-4 py-1.5 hover:bg-sky-600 hover:text-white transition-colors">🔄 Reavaliar e gerar novo treino</button>
               </div>
               <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none overscroll-x-contain w-full max-w-full">
                 {diasSemanas.map((dia) => (
