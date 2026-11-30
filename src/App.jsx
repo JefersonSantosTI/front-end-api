@@ -21,6 +21,8 @@ import { API_URL, VAPID_PUBLIC_KEY } from "./config";
 const DIAS_SEMANA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 
 const parseNumeroSeguro = (val) => Number(String(val).replace(',', '.')) || 0;
+// ✅ Altura sempre em METROS: quem digita 189 (cm) vira 1.89
+const parseAltura = (val) => { const n = parseNumeroSeguro(val); return n > 3 ? Number((n / 100).toFixed(2)) : n; };
 
 const EstilosPremium = () => (
 
@@ -240,8 +242,26 @@ const numerosDoServidor = (dados) => dados?.plano
     ? { tmb: String(dados.plano.tmb), caloriasIA: dados.plano.calorias }
     : {};
 
+// 💧 Mesma conta do servidor: divide a meta pelos avisos do horário escolhido
+const metaAguaEmMl = (meta) => {
+    const n = parseFloat(String(meta || "").replace(",", ".").match(/[\d.]+/)?.[0]);
+    if (!n) return 3000;
+    return n < 100 ? Math.round(n * 1000) : Math.round(n);
+};
+const previaLembretes = (meta, { horaInicio, horaFim, intervaloHoras }) => {
+    const ini = Number(horaInicio), fim = Number(horaFim), passo = Math.max(Number(intervaloHoras) || 1, 1);
+    if (!Number.isFinite(ini) || !Number.isFinite(fim)) return null;
+    const horas = ((fim - ini) % 24 + 24) % 24;
+    const avisos = Math.floor(horas / passo) + 1;
+    const ml = Math.ceil(metaAguaEmMl(meta) / avisos / 50) * 50;
+    const lista = Array.from({ length: avisos }, (_, i) => `${(ini + i * passo) % 24}h`);
+    return { avisos, ml, lista };
+};
+const litros = (ml) => (ml / 1000).toFixed(1).replace(".", ",");
+
 function App() {
 const [configAgua, setConfigAgua] = useState({ ativo: false, horaInicio: 8, horaFim: 22, intervaloHoras: 2, tipoFrequencia: 'Definitivo' });
+const [aguaHoje, setAguaHoje] = useState(null); // { ml, meta, falta, metaBatida }
 const [usuario, setUsuario] = useState(() => localStorage.getItem("usuario_whatsapp"));
 const [etapa, setEtapa] = useState("verificando");
 const [abaAtiva, setAbaAtiva] = useState(() => localStorage.getItem("treino_fit_aba") || "home");
@@ -427,7 +447,7 @@ useEffect(() => {
 
 const calcularSaude = useCallback((peso, altura, idade) => {
     const p = parseFloat(String(peso).replace(',', '.')) || 0;
-    const a = parseFloat(String(altura).replace(',', '.')) || 0;
+    const a = parseAltura(altura);
     const i = parseInt(idade) || 25;
     if (p > 0 && a > 0) {
         const imc = (p / (a * a)).toFixed(1);
@@ -503,9 +523,14 @@ useEffect(() => {
         const personalSalvo = localStorage.getItem("treino_fit_personal");
         const usuarioSalvo = localStorage.getItem("usuario_whatsapp");
 
+        const alunoSalvo = localStorage.getItem("treino_fit_aluno");
+
         if (personalSalvo) {
             setPersonalLogado(JSON.parse(personalSalvo));
             setEtapa("personal");
+        } else if (alunoSalvo) {
+            // ✅ Aluno não precisa digitar o WhatsApp toda vez que abre o app (ou toca na notificação)
+            entrarComoAluno(alunoSalvo, { silencioso: true });
         } else if (usuarioSalvo) {
             sincronizarComBanco(usuarioSalvo);
         } else {
@@ -548,6 +573,7 @@ const enviarZapRetencao = (aluno, dias) => {
 const handleLogin = (whatsapp) => {
     const limpo = String(whatsapp).replace(/\D/g, "");
     localStorage.removeItem("treino_fit_personal");
+    localStorage.removeItem("treino_fit_aluno");
     setPersonalLogado(null);
     localStorage.setItem("usuario_whatsapp", limpo);
     setUsuario(limpo);
@@ -648,7 +674,7 @@ const atualizarBiometriaAluno = async (e) => {
             body: JSON.stringify({
                 ...alunoEditandoPerfil,
                 peso: parseNumeroSeguro(alunoEditandoPerfil.peso),
-                altura: parseNumeroSeguro(alunoEditandoPerfil.altura),
+                altura: parseAltura(alunoEditandoPerfil.altura),
                 idade: parseInt(alunoEditandoPerfil.idade) || 0,
                 meta: alunoEditandoPerfil.objetivo,
                 objetivo: alunoEditandoPerfil.objetivo,
@@ -826,13 +852,29 @@ const calcularDobras = () => {
 
 const handleLoginAluno = async (e) => {
     e.preventDefault();
-    const termoBusca = codigoAcessoAluno.trim();
+    entrarComoAluno(codigoAcessoAluno.trim());
+};
+
+const sairDoAluno = () => {
+    localStorage.removeItem("treino_fit_aluno");
+    setAguaHoje(null);
+    setAlunoLogado(null);
+    setEtapa("triagem");
+};
+
+const entrarComoAluno = async (termoBusca, { silencioso = false } = {}) => {
+    const falhar = (msg) => {
+        localStorage.removeItem("treino_fit_aluno");
+        if (silencioso) setEtapa("triagem"); else alert(msg);
+    };
     try {
         const response = await fetch(`${API_URL}/aluno/login?whatsapp=${encodeURIComponent(termoBusca)}`);
         const dados = await response.json().catch(() => ({}));
         if (response.ok) {
-            if (dados.statusConta === "Off") return alert("Acesso suspenso! Entre em contato com seu Personal Trainer.");
+            if (dados.statusConta === "Off") return falhar("Acesso suspenso! Entre em contato com seu Personal Trainer.");
+            localStorage.setItem("treino_fit_aluno", termoBusca);
             setAlunoLogado(dados);
+            carregarAguaHoje(dados._id || dados.id);
             // ✅ Carrega a configuração de água que o aluno já salvou (antes sempre voltava ao padrão)
             if (dados.lembreteAgua) {
                 const { ativo, horaInicio, horaFim, intervaloHoras, tipoFrequencia } = dados.lembreteAgua;
@@ -840,9 +882,55 @@ const handleLoginAluno = async (e) => {
             }
             setExerciciosConcluidos([]);
             setEtapa("aluno");
-        } else { alert(dados.mensagem || "Aluno não encontrado na assessoria."); }
-    } catch { alert("Erro ao conectar."); }
+        } else { falhar(dados.mensagem || "Aluno não encontrado na assessoria."); }
+    } catch {
+        // sem internet: mantém o login salvo e volta para a tela inicial
+        if (silencioso) setEtapa("triagem"); else alert("Erro ao conectar.");
+    }
 };
+
+// =========================================================================
+// 💧 CONTADOR DE ÁGUA DO DIA ("✅ Bebi")
+// O servidor usa esse número para dividir o que FALTA pelos avisos que restam.
+// =========================================================================
+const carregarAguaHoje = async (id) => {
+    if (!id) return;
+    try {
+        const r = await fetch(`${API_URL}/aluno/${id}/agua/hoje`);
+        if (r.ok) setAguaHoje(await r.json());
+    } catch { /* sem internet: tenta de novo quando o app voltar */ }
+};
+
+const registrarAgua = async (ml) => {
+    const id = alunoLogado?._id || alunoLogado?.id;
+    if (!id) return;
+    // atualiza na hora (sem esperar o servidor) e confirma depois
+    setAguaHoje(prev => prev ? { ...prev, ml: Math.max(prev.ml + ml, 0), falta: Math.max(prev.falta - ml, 0) } : prev);
+    try {
+        const r = await fetch(`${API_URL}/aluno/${id}/agua/bebi`, {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({ ml })
+        });
+        if (r.ok) setAguaHoje(await r.json());
+        else carregarAguaHoje(id);
+    } catch { carregarAguaHoje(id); }
+};
+
+// Atualiza o contador quando o aluno volta para o app ou marca "Bebi" na notificação
+useEffect(() => {
+    const id = alunoLogado?._id || alunoLogado?.id;
+    if (!id) return;
+    const aoVoltar = () => { if (document.visibilityState === "visible") carregarAguaHoje(id); };
+    const doServiceWorker = (ev) => { if (ev.data?.tipo === "agua-atualizada") setAguaHoje(ev.data.agua); };
+    document.addEventListener("visibilitychange", aoVoltar);
+    navigator.serviceWorker?.addEventListener("message", doServiceWorker);
+    return () => {
+        document.removeEventListener("visibilitychange", aoVoltar);
+        navigator.serviceWorker?.removeEventListener("message", doServiceWorker);
+    };
+// eslint-disable-next-line react-hooks/exhaustive-deps
+}, [alunoLogado?._id, alunoLogado?.id]);
 
 // =========================================================================
 // 💧 ATIVA O LEMBRETE DE ÁGUA (Web Push)
@@ -892,7 +980,8 @@ const ativarAlertasAgua = async ({ silencioso = false } = {}) => {
 
         if (res.ok) {
             setConfigAgua(prev => ({ ...prev, ativo: true }));
-            avisar(`✅ Lembretes ativados! Você vai receber avisos das ${payload.horaInicio}h às ${payload.horaFim}h, a cada ${payload.intervaloHoras}h.`);
+            const previa = previaLembretes(alunoLogado.metaAgua, payload);
+            avisar(`✅ Lembretes ativados! ${previa ? `${previa.avisos} avisos de ~${previa.ml}ml` : "Avisos"} das ${payload.horaInicio}h às ${payload.horaFim}h, a cada ${payload.intervaloHoras}h.\n\nToque em "Bebi" (no app ou na notificação) sempre que beber: os próximos avisos se ajustam ao que falta.`);
         } else {
             avisar("Não conseguimos salvar o lembrete. Tente de novo em instantes.");
         }
@@ -997,7 +1086,7 @@ const salvarOnboarding = async (e) => {
                 whatsapp: usuario,
                 nome: perfil.nome,
                 peso: parseNumeroSeguro(perfil.peso),
-                altura: parseNumeroSeguro(perfil.altura),
+                altura: parseAltura(perfil.altura),
                 meta: perfil.meta,
                 idade: parseInt(perfil.idade) || 0,
                 genero: perfil.genero,
@@ -1050,24 +1139,45 @@ const renderModalAvaliacao = (alunoData, fecharModal) => {
     if (!alunoData) return null;
 
     // --- CÁLCULOS DO RADAR DE EVOLUÇÃO ---
-    const p = parseFloat(String(alunoData.peso).replace(',', '.')) || 0;
-    const a = parseFloat(String(alunoData.altura).replace(',', '.')) || 0;
-    const bf = parseFloat(alunoData.medidas?.percentualGordura) || 0;
+    const num = (v) => parseFloat(String(v ?? "").replace(',', '.')) || 0;
+    const fmt = (n) => Number(n).toFixed(1).replace('.', ',');
+    const p = num(alunoData.peso);
+    let a = num(alunoData.altura);
+    if (a > 3) a = a / 100; // ✅ digitou 189 (cm) em vez de 1,89 (m)
+    const bf = num(alunoData.medidas?.percentualGordura);
+    const feminino = /^f/i.test(String(alunoData.genero || ""));
+    const objetivoAluno = String(alunoData.objetivo || alunoData.meta || "");
+    const massaMagra = bf > 0 && p > 0 ? p * (1 - bf / 100) : 0;
+    const bfIdealMax = feminino ? 24 : 17; // faixa "em forma" (ACE)
 
-    let metaPeso = p;
     let textMeta = "Manutenção / Saúde";
+    let detalheMeta = "Foco em manter o peso e melhorar a composição corporal.";
     let progressoMeta = 100;
 
     if (p > 0 && a > 0) {
-        const objetivoAluno = alunoData.objetivo || alunoData.meta || "";
-        if (objetivoAluno.includes("Emagrecimento")) {
-            metaPeso = (23 * (a * a)).toFixed(1); // Meta de IMC 23 para emagrecimento
-            textMeta = `Meta Ideal: ${metaPeso}kg`;
-            progressoMeta = (metaPeso / p) * 100;
-        } else if (objetivoAluno.includes("Hipertrofia")) {
-            metaPeso = (26 * (a * a)).toFixed(1); // Meta de IMC 26 para massa muscular
-            textMeta = `Meta de Massa: ${metaPeso}kg`;
-            progressoMeta = (p / metaPeso) * 100;
+        if (/emagre|defini|perd|secar/i.test(objetivoAluno)) {
+            // Com dobras: peso em que ele chega no %BF ideal mantendo a massa magra.
+            // Sem dobras: topo do IMC saudável (24,9).
+            const pesoMinimoSaudavel = 20 * a * a;
+            const meta = massaMagra ? Math.max(massaMagra / (1 - bfIdealMax / 100), pesoMinimoSaudavel) : 24.9 * a * a;
+            textMeta = `Meta: ${fmt(meta)}kg`;
+            if (p <= meta) { progressoMeta = 100; detalheMeta = "🎉 Meta de peso atingida! Agora o foco é manter e definir."; }
+            else {
+                progressoMeta = (meta / p) * 100;
+                detalheMeta = `Faltam ${fmt(p - meta)} kg${massaMagra ? ` para chegar a ${bfIdealMax}% de gordura mantendo ${fmt(massaMagra)} kg de massa magra` : " para o IMC saudável"}. Ritmo seguro: 0,5 a 1 kg por semana.`;
+            }
+        } else if (/hipertrof|massa|ganh/i.test(objetivoAluno)) {
+            if (massaMagra) {
+                const meta = massaMagra + (feminino ? 2 : 4); // ganho realista de massa magra em ~12 meses
+                textMeta = `Meta: ${fmt(meta)}kg de massa magra`;
+                progressoMeta = (massaMagra / meta) * 100;
+                detalheMeta = `Massa magra atual: ${fmt(massaMagra)} kg. Objetivo: +${feminino ? 2 : 4} kg de músculo em cerca de 12 meses.`;
+            } else {
+                const meta = 25 * a * a;
+                textMeta = p < meta ? `Meta: ${fmt(meta)}kg` : "Meta: ganhar massa magra";
+                progressoMeta = p < meta ? (p / meta) * 100 : 100;
+                detalheMeta = p < meta ? `Faltam ${fmt(meta - p)} kg. Ritmo saudável: 0,25 a 0,5 kg por semana.` : "Faça a avaliação de dobras para acompanhar a massa magra.";
+            }
         }
     }
 
@@ -1077,18 +1187,24 @@ const renderModalAvaliacao = (alunoData, fecharModal) => {
 
     if (bf > 0) {
         bfPercent = Math.min(Math.max(((bf - 5) / (40 - 5)) * 100, 0), 100);
-        if (alunoData.genero === 'Masculino') {
-            if (bf < 10) { bfStatus = "Nível Atleta"; bfColor = "bg-blue-500"; }
+        if (!feminino) {
+            if (bf < 14) { bfStatus = "Nível Atleta"; bfColor = "bg-blue-500"; }
             else if (bf < 18) { bfStatus = "Em Forma"; bfColor = "bg-emerald-500"; }
             else if (bf < 25) { bfStatus = "Na Média"; bfColor = "bg-amber-500"; }
             else { bfStatus = "Acima do Ideal"; bfColor = "bg-red-500"; }
         } else {
-            if (bf < 18) { bfStatus = "Nível Atleta"; bfColor = "bg-blue-500"; }
+            if (bf < 21) { bfStatus = "Nível Atleta"; bfColor = "bg-blue-500"; }
             else if (bf < 25) { bfStatus = "Em Forma"; bfColor = "bg-emerald-500"; }
             else if (bf < 32) { bfStatus = "Na Média"; bfColor = "bg-amber-500"; }
             else { bfStatus = "Acima do Ideal"; bfColor = "bg-red-500"; }
         }
     }
+
+    const ROTULOS = {
+        pescoco: "Pescoço", torax: "Tórax", cintura: "Cintura", abdomen: "Abdômen", quadril: "Quadril",
+        bracoDir: "Braço dir.", bracoEsq: "Braço esq.", antebracoDir: "Antebraço dir.", antebracoEsq: "Antebraço esq.",
+        coxaDir: "Coxa dir.", coxaEsq: "Coxa esq.", panturrilhaDir: "Panturrilha dir.", panturrilhaEsq: "Panturrilha esq.",
+    };
     // -------------------------------------
 
     return (
@@ -1112,13 +1228,14 @@ const renderModalAvaliacao = (alunoData, fecharModal) => {
 
                     <div className="mb-5">
                         <div className="flex justify-between text-xs uppercase font-bold text-neutral-300 mb-2">
-                            <span>Peso Atual: {p}kg</span>
+                            <span>Peso Atual: {fmt(p)}kg</span>
                             <span className="text-emerald-400">{textMeta}</span>
                         </div>
                         <div className="w-full bg-neutral-800 h-4 rounded-full overflow-hidden relative shadow-inner">
                             <div className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full transition-all duration-1000 ease-out" style={{ width: `${Math.min(progressoMeta, 100)}%` }}></div>
                         </div>
                         <p className="text-[10px] font-semibold text-right mt-2 text-neutral-400 font-mono uppercase">Proximidade do objetivo: {Math.round(Math.min(progressoMeta, 100))}%</p>
+                        <p className="text-xs text-neutral-300 font-medium mt-2">{detalheMeta}</p>
                     </div>
 
                     {bf > 0 && (
@@ -1127,6 +1244,7 @@ const renderModalAvaliacao = (alunoData, fecharModal) => {
                                 <span>Gordura Atual: {bf}%</span>
                                 <span className={bfColor.replace('bg-', 'text-')}>{bfStatus}</span>
                             </div>
+                            <p className="text-[10px] font-semibold text-neutral-400 font-mono uppercase mb-2">Ideal: até {bfIdealMax}%{massaMagra ? ` · Massa magra: ${fmt(massaMagra)} kg` : ""}</p>
                             <div className="w-full bg-neutral-800 h-4 rounded-full overflow-hidden relative shadow-inner">
                                 <div className={`h-full ${bfColor} transition-all duration-1000 ease-out`} style={{ width: `${bfPercent}%` }}></div>
                             </div>
@@ -1149,7 +1267,7 @@ const renderModalAvaliacao = (alunoData, fecharModal) => {
                             </div>
                             <div className="bg-[#0d0e12] border-2 border-neutral-800 p-4 rounded-xl shadow-sm">
                                 <p className="text-[11px] text-neutral-400 uppercase font-semibold mb-1">Estatura</p>
-                                <p className="text-lg font-bold text-neutral-100">{alunoData.altura ? alunoData.altura : '--'} <span className="text-xs text-neutral-500 font-semibold">m</span></p>
+                                <p className="text-lg font-bold text-neutral-100">{a ? a.toFixed(2).replace('.', ',') : '--'} <span className="text-xs text-neutral-500 font-semibold">m</span></p>
                             </div>
                             <div className="bg-[#0d0e12] border-2 border-neutral-800 p-4 rounded-xl shadow-sm">
                                 <p className="text-[11px] text-neutral-400 uppercase font-semibold mb-1">Idade</p>
@@ -1188,12 +1306,12 @@ const renderModalAvaliacao = (alunoData, fecharModal) => {
                             </p>
                             <div className="grid grid-cols-2 gap-3">
                                 {Object.entries(alunoData.medidas).map(([key, value]) => {
-                                    if (!value || value === "" || value === "0" || key === "_id" || key === "percentualGordura") return null;
-                                    const labelFormatada = key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
+                                    if (!value || value === "" || value === "0" || key === "_id" || key === "percentualGordura" || typeof value === "object") return null;
+                                    const labelFormatada = ROTULOS[key] || key.replace(/([A-Z])/g, ' $1').replace(/^./, str => str.toUpperCase());
                                     return (
                                         <div key={key} className="bg-[#16171d] border border-neutral-800 p-3 rounded-lg flex flex-col justify-center">
-                                            <span className="text-[10px] text-neutral-400 uppercase font-semibold capitalize mb-1">{labelFormatada}</span>
-                                            <span className="text-base font-mono text-neutral-100 font-bold">{value} <span className="text-xs text-neutral-500 font-medium">cm</span></span>
+                                            <span className="text-[10px] text-neutral-400 uppercase font-semibold mb-1">{labelFormatada}</span>
+                                            <span className="text-base font-mono text-neutral-100 font-bold">{String(value).replace('.', ',')} <span className="text-xs text-neutral-500 font-medium">cm</span></span>
                                         </div>
                                     );
                                 })}
@@ -1334,7 +1452,7 @@ if (etapa === "matricula_externa") {
                     try {
                         const urlParams = new URLSearchParams(window.location.search);
                         const refPersonal = urlParams.get('ref');
-                        const payload = { ...perfil, nome: perfil.nome, peso: parseNumeroSeguro(perfil.peso), altura: parseNumeroSeguro(perfil.altura), idade: parseInt(perfil.idade) || 0, whatsapp: novoAlunoForm.whatsapp, objetivo: perfil.meta, meta: perfil.meta, genero: perfil.genero, nivel: perfil.nivel, diasTreino: perfil.diasTreino, horarioTreino: perfil.horarioTreino, restricoes: perfil.restricoes, lesoes: perfil.lesoes, personalRef: refPersonal, medidas: {} };
+                        const payload = { ...perfil, nome: perfil.nome, peso: parseNumeroSeguro(perfil.peso), altura: parseAltura(perfil.altura), idade: parseInt(perfil.idade) || 0, whatsapp: novoAlunoForm.whatsapp, objetivo: perfil.meta, meta: perfil.meta, genero: perfil.genero, nivel: perfil.nivel, diasTreino: perfil.diasTreino, horarioTreino: perfil.horarioTreino, restricoes: perfil.restricoes, lesoes: perfil.lesoes, personalRef: refPersonal, medidas: {} };
                         const res = await fetch(`${API_URL}/aluno/matricula-ia`, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) });
                         const data = await res.json().catch(() => ({}));
                         if (res.ok) {
@@ -2777,7 +2895,7 @@ if (etapa === "aluno") {
                     <button type="button" onClick={() => setModalAvaliacaoAluno(true)} className="px-4 py-2 bg-blue-600/10 border-2 border-blue-500/30 text-blue-400 hover:bg-blue-600/20 rounded-lg text-xs font-black uppercase tracking-wider transition-colors flex items-center gap-1.5 shadow-sm">
                         📋 Avaliação
                     </button>
-                    <button type="button" onClick={() => { setEtapa("triagem"); setAlunoLogado(null); }} className="px-4 py-2 bg-red-600/10 border-2 border-red-500/30 rounded-lg text-xs font-black uppercase tracking-wider text-red-500 transition-all duration-200 hover:bg-red-600 hover:text-white shadow-sm">
+                    <button type="button" onClick={sairDoAluno} className="px-4 py-2 bg-red-600/10 border-2 border-red-500/30 rounded-lg text-xs font-black uppercase tracking-wider text-red-500 transition-all duration-200 hover:bg-red-600 hover:text-white shadow-sm">
                         Sair
                     </button>
                 </div>
@@ -2806,6 +2924,28 @@ if (etapa === "aluno") {
                             </div>
                             <span className="text-5xl opacity-80 drop-shadow-[0_0_15px_rgba(59,130,246,0.3)]">🚰</span>
                         </div>
+
+                        {/* ✅ Contador do dia: o servidor divide o que FALTA pelos avisos restantes */}
+                        {aguaHoje && (
+                            <div className="mb-4">
+                                <div className="flex justify-between items-end mb-1.5">
+                                    <p className="text-xs font-black text-white">Hoje: {litros(aguaHoje.ml)} L <span className="text-neutral-400">de {litros(aguaHoje.meta)} L</span></p>
+                                    <p className="text-[10px] font-black uppercase tracking-wider text-blue-300">
+                                        {aguaHoje.metaBatida ? "🏆 Meta batida!" : `Faltam ${litros(aguaHoje.falta)} L`}
+                                    </p>
+                                </div>
+                                <div className="w-full h-3 bg-[#0d0e12] border border-neutral-800 rounded-full overflow-hidden">
+                                    <div className={`h-full rounded-full transition-all duration-500 ${aguaHoje.metaBatida ? "bg-emerald-500" : "bg-blue-500"}`}
+                                        style={{ width: `${Math.min(100, (aguaHoje.ml / (aguaHoje.meta || 1)) * 100)}%` }} />
+                                </div>
+                                <div className="grid grid-cols-3 gap-2 mt-3">
+                                    <button type="button" onClick={() => registrarAgua(250)} className="bg-blue-600/20 border-2 border-blue-500/40 text-white font-black py-2.5 rounded-xl text-xs active:scale-95 transition-transform">🥛 +250ml</button>
+                                    <button type="button" onClick={() => registrarAgua(500)} className="bg-blue-600/20 border-2 border-blue-500/40 text-white font-black py-2.5 rounded-xl text-xs active:scale-95 transition-transform">🍶 +500ml</button>
+                                    <button type="button" onClick={() => registrarAgua(-250)} disabled={!aguaHoje.ml} className="bg-[#0d0e12] border-2 border-neutral-700 text-neutral-400 font-black py-2.5 rounded-xl text-[10px] uppercase active:scale-95 transition-transform disabled:opacity-40">↩ Desfazer</button>
+                                </div>
+                                <p className="text-[10px] text-neutral-500 font-bold mt-2">Marque sempre que beber. Se você adiantar, os próximos avisos pedem menos; se bater a meta, eles param até amanhã.</p>
+                            </div>
+                        )}
 
                         {/* Formulário de Configuração das Notificações */}
                         <div className="border-t-2 border-neutral-800/60 pt-4 mt-1">
@@ -2859,6 +2999,17 @@ if (etapa === "aluno") {
                                     </select>
                                 </div>
                             </div>
+
+                            {(() => {
+                                const previa = previaLembretes(alunoLogado.metaAgua, configAgua);
+                                if (!previa) return null;
+                                return (
+                                    <div className="bg-[#0d0e12] border border-blue-500/20 rounded-xl p-3 mb-3">
+                                        <p className="text-xs font-black text-white">📊 {previa.avisos} avisos de ~{previa.ml}ml para bater {litros(metaAguaEmMl(alunoLogado.metaAgua))} L</p>
+                                        <p className="text-[10px] font-bold text-neutral-400 mt-1">Horários: {previa.lista.join(" · ")}</p>
+                                    </div>
+                                );
+                            })()}
 
                             <button
                                 type="button"
