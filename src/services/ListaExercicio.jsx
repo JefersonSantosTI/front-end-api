@@ -16,7 +16,8 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
   const diaAtualSistema = diasSemanas[new Date().getDay()];
 
   useEffect(() => {
-    if (modalidade === 'ia' && treinoIA && treinoIA.length > 0) {
+    // ✅ Só aceita lista de dias (antes podia chegar um TEXTO do chat e a tela quebrava no .find)
+    if (modalidade === 'ia' && Array.isArray(treinoIA) && treinoIA.length > 0) {
       setPlanoSemanalIA(treinoIA);
       setDiaSelecionado(diaAtualSistema);
       setEtapaIA('treino_ia');
@@ -110,11 +111,14 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
         body: JSON.stringify({ whatsapp, objetivo, perfil })
       });
       const dadosIA = await response.json();
-      if (dadosIA.treinoSemanal) {
+      if (Array.isArray(dadosIA.treinoSemanal) && dadosIA.treinoSemanal.length) {
         setPlanoSemanalIA(dadosIA.treinoSemanal);
         setFaseTreino(dadosIA.fase || "Plano Elite IA");
         setEtapaIA('treino_ia');
-      } else { alert("Tente novamente."); }
+        // ✅ Abre direto no primeiro dia com treino (se hoje for descanso)
+        const temHoje = dadosIA.treinoSemanal.some(t => t.dia === diaAtualSistema && t.exercicios?.length);
+        if (!temHoje) setDiaSelecionado(dadosIA.treinoSemanal[0].dia);
+      } else { alert(dadosIA.erro || "Tente novamente."); }
     } catch { alert("Erro de conexão."); } finally { setCarregandoIA(false); }
   };
 
@@ -190,16 +194,25 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
           {(() => {
             let exerciciosDoDia = [];
             if (modalidade === 'ia') {
-              const rotina = planoSemanalIA.find(t => t.dia.toLowerCase().includes(diaSelecionado.toLowerCase()));
-              exerciciosDoDia = rotina ? rotina.exercicios : [];
+              const rotina = planoSemanalIA.find(t => String(t.dia || "").toLowerCase().includes(diaSelecionado.toLowerCase()));
+              exerciciosDoDia = rotina?.exercicios || [];
               if (exerciciosDoDia.length === 0) return <div className="bg-gray-900 p-8 rounded-[2rem] text-center border border-white/10"><p className="text-gray-400 text-sm font-black uppercase italic">Descanso! 🧘‍♂️</p></div>;
+              if (rotina?.foco) {
+                exerciciosDoDia = [{ __foco: rotina.foco }, ...exerciciosDoDia];
+              }
             } else { exerciciosDoDia = treinosFixosData[treinoFixosAtivo]; }
 
-            return exerciciosDoDia.map((ex, i) => (
+            return exerciciosDoDia.map((ex, i) => ex.__foco ? (
+              <div key="foco" className="bg-sky-600/10 border border-sky-500/30 px-5 py-3 rounded-[1.5rem]">
+                <p className="text-[10px] text-sky-400 uppercase font-black tracking-widest">Foco do dia</p>
+                <p className="text-base font-black uppercase italic text-white">{ex.__foco}</p>
+              </div>
+            ) : (
               <div key={i} className="bg-gray-900 border border-white/10 p-5 rounded-[2rem] shadow-xl">
                 <h4 className="text-base font-black uppercase italic text-white mb-3">{ex.nome}</h4>
                 <div className="flex gap-2">
                   <span className="bg-sky-600/20 text-sky-400 border border-sky-500/40 text-xs font-black px-3 py-1.5 rounded uppercase">{ex.series}X {ex.reps} REPS</span>
+                  {ex.descanso && <span className="bg-white/10 text-gray-300 text-[10px] font-black px-3 py-1.5 rounded uppercase">⏱ {ex.descanso}</span>}
 
                   {/* 🔥 BOTÃO QUE ACIONA A INTELIGÊNCIA UNIVERSAL */}
                   <button onClick={() => handleAbrirVideo(ex)} className="bg-white/20 text-white text-xs font-black px-4 py-1.5 rounded-full uppercase hover:bg-sky-600 transition-all">▶ VER VÍDEO</button>

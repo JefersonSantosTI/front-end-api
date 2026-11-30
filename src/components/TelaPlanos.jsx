@@ -1,6 +1,7 @@
 import React, { useState, useEffect } from 'react';
 import { io } from 'socket.io-client';
 import { useNavigate } from 'react-router-dom';
+import { API_BASE } from '../config';
 
 // ==========================================
 // 1. COMPONENTE DE ESPERA HÍBRIDO (SOCKET)
@@ -10,10 +11,8 @@ export function TelaAguardandoPagamento({ emailDoUsuarioLogado, whatsappDoUsuari
     const [statusTela, setStatusTela] = useState("Aguardando confirmação do pagamento...");
 
     useEffect(() => {
-        // 🔥 URL Oficial de Produção (Resolve o erro 404 e CORS)
-        const URL_PRODUCAO = "https://api.treinofit.app.br";
-
-        const socket = io(URL_PRODUCAO, {
+        // ✅ Mesmo endereço do resto do app (src/config.js)
+        const socket = io(API_BASE, {
             withCredentials: true
         });
 
@@ -28,8 +27,13 @@ export function TelaAguardandoPagamento({ emailDoUsuarioLogado, whatsappDoUsuari
 
         const salaAtiva = obterSalaCorreta();
 
-        console.log(`📡 Conectando ao canal de pagamentos da sala: ${salaAtiva}`);
-        socket.emit("entrar_sala_pagamento", salaAtiva);
+        // ✅ Entra de novo na sala sempre que a conexão cair e voltar (celular em 4G
+        // perde a conexão ao trocar para a aba de pagamento da Kiwify)
+        const entrarNaSala = () => {
+            console.log(`📡 Conectando ao canal de pagamentos da sala: ${salaAtiva}`);
+            socket.emit("entrar_sala_pagamento", salaAtiva);
+        };
+        socket.on("connect", entrarNaSala);
 
         socket.on("pagamento_aprovado", (dados) => {
             console.log("🔥 Sinal de pagamento capturado via Socket!", dados);

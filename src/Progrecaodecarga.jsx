@@ -13,6 +13,7 @@ export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alun
 
     // 🔥 AGORA A ROTA VAI PARA O SERVIDOR CERTO (Render)
     const salvarProgresso = async () => {
+        if (salvo) return; // evita clique duplo
         setSalvo(true);
 
         try {
@@ -32,8 +33,11 @@ export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alun
             const dados = await response.json();
             if (response.ok) {
                 console.log("Sucesso! Gravado no MongoDB:", dados);
+                // ✅ Libera o botão de novo para a próxima série (antes ficava travado em "Salvo!")
+                setTimeout(() => { setSalvo(false); setEsforco(null); }, 1500);
             } else {
                 setSalvo(false);
+                alert(dados.erro || "Não foi possível salvar a carga.");
             }
         } catch (error) {
             console.error("Erro na requisição:", error);
@@ -53,7 +57,7 @@ export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alun
 
                 <div className="flex items-center gap-3 bg-[#0d0e12] p-1.5 rounded-xl border border-neutral-800">
                     <button onClick={() => alterarCarga(-1)} className="w-10 h-10 flex items-center justify-center bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg font-bold text-lg transition-colors">-</button>
-                    <input type="number" value={cargaAtual} onChange={(e) => setCargaAtual(Number(e.target.value))} className="w-16 h-10 bg-transparent text-white text-center font-black text-xl outline-none" />
+                    <input type="number" value={cargaAtual} onChange={(e) => setCargaAtual(Math.max(Number(String(e.target.value).replace(',', '.')) || 0, 0))} className="w-16 h-10 bg-transparent text-white text-center font-black text-xl outline-none" />
                     <button onClick={() => alterarCarga(1)} className="w-10 h-10 flex items-center justify-center bg-neutral-800 hover:bg-neutral-700 text-white rounded-lg font-bold text-lg transition-colors">+</button>
                 </div>
             </div>

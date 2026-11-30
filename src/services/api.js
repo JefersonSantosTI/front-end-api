@@ -1,6 +1,7 @@
-import axios from "axios"
+import axios from "axios";
+import { API_URL } from "../config";
 
 export const api = axios.create({
-  // Adicionamos o /api no final da URL base
-  baseURL: "https://api.treinofit.app.br/api"
-})
+  baseURL: API_URL,
+  timeout: 90000, // a IA pode levar alguns segundos para responder
+});

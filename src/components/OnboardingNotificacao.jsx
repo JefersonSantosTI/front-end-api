@@ -1,22 +1,32 @@
 import React, { useState } from 'react';
 
-// ✅ REMOVIDO o 'alunoLogado' daqui de cima, deixando apenas o que realmente usamos.
-export default function OnboardingNotificacao({ aoConcluir }) {
+// ✅ aoPermitir: chamado quando o aluno aceita. Ele ASSINA o push e salva no banco
+// (antes este modal só pedia permissão e o aluno ainda tinha que achar o botão
+// "Ativar Alertas" lá embaixo — a maioria nunca achava).
+export default function OnboardingNotificacao({ aoConcluir, aoPermitir }) {
     const [passo, setPasso] = useState(1);
+    const [carregando, setCarregando] = useState(false);
 
-    // Função que dispara o pedido oficial do navegador
+    const ehIOS = typeof navigator !== 'undefined' && /iphone|ipad|ipod/i.test(navigator.userAgent);
+    const instaladoComoApp = typeof window !== 'undefined' &&
+        (window.matchMedia?.('(display-mode: standalone)').matches || window.navigator.standalone === true);
+    const precisaInstalarNoIphone = ehIOS && !instaladoComoApp;
+
     const solicitarPermissao = async () => {
         try {
+            setCarregando(true);
             const permissao = await Notification.requestPermission();
             if (permissao === 'granted') {
-                alert("✅ Tudo pronto! Agora você receberá nossos alertas.");
-                aoConcluir(); // Fecha o modal e segue a vida
+                if (typeof aoPermitir === 'function') await aoPermitir();
+                alert("✅ Tudo pronto! Você vai receber os lembretes de água. Ajuste os horários no card de Hidratação.");
             } else {
-                alert("❌ Permissão negada. Você não receberá os lembretes de água.");
-                aoConcluir(); // Fecha o modal mesmo assim
+                alert("❌ Permissão negada. Você pode liberar depois nas configurações do navegador.");
             }
         } catch (error) {
             console.error("Erro ao pedir permissão:", error);
+        } finally {
+            setCarregando(false);
+            aoConcluir();
         }
     };
 
@@ -24,7 +34,6 @@ export default function OnboardingNotificacao({ aoConcluir }) {
         <div className="fixed inset-0 bg-black/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm">
             <div className="bg-[#16171d] border border-neutral-800 w-full max-w-md rounded-2xl p-6 shadow-2xl relative overflow-hidden">
 
-                {/* Efeito de brilho de fundo */}
                 <div className="absolute -top-20 -right-20 w-40 h-40 bg-blue-600/20 blur-3xl rounded-full"></div>
 
                 {passo === 1 && (
@@ -39,7 +48,7 @@ export default function OnboardingNotificacao({ aoConcluir }) {
                         </p>
 
                         <button
-                            onClick={() => setPasso(2)}
+                            onClick={() => setPasso(precisaInstalarNoIphone ? 3 : 2)}
                             className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-blue-600/30"
                         >
                             Quero receber os avisos
@@ -59,7 +68,6 @@ export default function OnboardingNotificacao({ aoConcluir }) {
                             <p className="text-neutral-300 text-sm font-medium mb-3">
                                 Fique atento ao aviso do seu navegador:
                             </p>
-                            {/* Ilustração simplificada do prompt do navegador */}
                             <div className="bg-white rounded p-3 text-left shadow-lg">
                                 <p className="text-black text-xs font-bold mb-2">treinofit quer enviar notificações</p>
                                 <div className="flex justify-end gap-2">
@@ -73,14 +81,32 @@ export default function OnboardingNotificacao({ aoConcluir }) {
                             Clique em "Permitir"
                         </h3>
                         <p className="text-neutral-400 text-xs mb-6">
-                            Ao clicar no botão abaixo, o seu celular vai pedir uma autorização. Clique em <strong>Permitir</strong> para habilitar o alerta silencioso.
+                            Ao clicar no botão abaixo, o seu celular vai pedir uma autorização. Clique em <strong>Permitir</strong> para habilitar o alerta.
                         </p>
 
                         <button
                             onClick={solicitarPermissao}
-                            className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-blue-600/30"
+                            disabled={carregando}
+                            className="w-full bg-blue-600 hover:bg-blue-500 disabled:opacity-60 text-white font-bold py-3 rounded-xl transition-all shadow-lg shadow-blue-600/30"
                         >
-                            Habilitar Notificações Agora
+                            {carregando ? "Ativando..." : "Habilitar Notificações Agora"}
+                        </button>
+                    </div>
+                )}
+
+                {/* ✅ NOVO: no iPhone, push só funciona com o app instalado na tela inicial */}
+                {passo === 3 && (
+                    <div className="flex flex-col items-center text-center animate-fade-in">
+                        <div className="text-5xl mb-4">📱</div>
+                        <h3 className="text-lg font-bold text-white mb-3">Primeiro, instale o app</h3>
+                        <ol className="text-neutral-300 text-sm text-left space-y-2 mb-6 bg-neutral-800/50 p-4 rounded-xl border border-neutral-700 w-full list-decimal ml-4">
+                            <li>Toque no botão <strong>Compartilhar</strong> (quadrado com seta) do Safari.</li>
+                            <li>Escolha <strong>"Adicionar à Tela de Início"</strong>.</li>
+                            <li>Abra o Treino Fit pelo novo ícone e ative os lembretes.</li>
+                        </ol>
+                        <p className="text-neutral-500 text-xs mb-6">É uma regra da Apple: sem isso, o iPhone não entrega notificações de sites.</p>
+                        <button onClick={aoConcluir} className="w-full bg-blue-600 hover:bg-blue-500 text-white font-bold py-3 rounded-xl transition-all">
+                            Entendi
                         </button>
                     </div>
                 )}

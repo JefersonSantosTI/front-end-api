@@ -3,6 +3,7 @@ import ListaMessagens from "../components/ListaMessagens";
 import ChatBox from "../components/ChatBox";
 import { api } from "../services/api";
 
+// eslint-disable-next-line no-unused-vars
 const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setTreinoIAPescado, perfil }) => {
     const [loading, setLoading] = useState(false);
     const [mensagens, setMensagens] = useState([]);
@@ -10,6 +11,8 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
     const scrollRef = useRef(null);
 
     const LIMITE_FREE = 5;
+    const MSG_INICIAL = "Olá! Inicie minha consultoria agora.";
+    const iniciouRef = useRef(null);
 
     const scrollToBottom = () => {
         if (scrollRef.current) {
@@ -17,12 +20,11 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
         }
     };
 
+    // ✅ Antes o texto do chat era enviado para setTreinoIAPescado, mas a tela de treino
+    // espera uma LISTA de dias (treinoSemanal). Um texto ali quebrava o Mentor IA.
+    // O treino estruturado agora vem do botão "Mentor IA" (salvo no banco).
     const extrairEGuardarDados = (texto) => {
         if (!texto) return;
-        const txt = texto.toLowerCase();
-        if ((txt.includes("séries") || txt.includes("repetições") || txt.includes("treino montado")) && typeof setTreinoIAPescado === 'function') {
-            setTreinoIAPescado(texto);
-        }
         if (typeof aoAtualizarPerfil === 'function') {
             aoAtualizarPerfil();
         }
@@ -41,14 +43,21 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
             const dados = Array.isArray(response.data) ? response.data : [];
 
             if (dados.length === 0) {
-                onEnviarMensagem("Olá! Inicie minha consultoria agora.", true);
+                // ✅ Trava: o chat só é iniciado UMA vez por número. Antes, no modo dev
+                // (StrictMode) e quando o VIP carregava, a mensagem de boas-vindas era
+                // enviada 2x ao mesmo tempo e a segunda dava "soluço técnico".
+                if (iniciouRef.current === whatsapp) return;
+                iniciouRef.current = whatsapp;
+                onEnviarMensagem(MSG_INICIAL, true);
                 return;
             }
 
-            const totalMsgUsuario = dados.filter(m => m.role === "user").length;
+            // A mensagem automática de boas-vindas não conta no limite nem aparece na tela
+            const dadosVisiveis = dados.filter(m => !(m.role === "user" && m.content === MSG_INICIAL));
+            const totalMsgUsuario = dadosVisiveis.filter(m => m.role === "user").length;
             const detectouBloqueio = !isVip && totalMsgUsuario >= LIMITE_FREE;
 
-            const historicoFormatado = dados.map((msg, index) => ({
+            const historicoFormatado = dadosVisiveis.map((msg, index) => ({
                 id: index,
                 texto: msg.content,
                 remetente: msg.role === "assistant" ? "bot" : "usuario"
@@ -85,20 +94,25 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
             const response = await api.post("/receitas/perguntar", {
                 whatsapp,
                 mensagemAtual: textoDigitado,
+                // ✅ Perfil completo. Campos vazios NÃO recebem valor inventado:
+                // o back-end usa o que está salvo no banco (antes mandava peso 75 "fake").
                 perfilExtraido: {
-                    nome: perfil?.nome || "Guerreiro",
-                    peso: perfil?.peso || 75,
-                    altura: perfil?.altura || 1.70,
-                    idade: perfil?.idade || 25,
-                    meta: perfil?.meta || "Emagrecimento",
-                    imc: perfil?.imc || "0",
-                    tmb: perfil?.tmb || "0",
-                    // 👇 ADICIONE ESTA LINHA EXATAMENTE AQUI 👇
-                    restricoes: perfil?.restricoes || ""
+                    nome: perfil?.nome || undefined,
+                    peso: perfil?.peso || undefined,
+                    altura: perfil?.altura || undefined,
+                    idade: perfil?.idade || undefined,
+                    meta: perfil?.meta || undefined,
+                    genero: perfil?.genero || undefined,
+                    nivel: perfil?.nivel || undefined,
+                    diasTreino: perfil?.diasTreino || undefined,
+                    horarioTreino: perfil?.horarioTreino || undefined,
+                    restricoes: perfil?.restricoes || undefined,
+                    lesoes: perfil?.lesoes || undefined
                 }
             });
 
             const respostaTexto = response.data.resposta || "";
+            if (response.data.limiteAtingido) setMostrarBotãoUpgrade(true); // trava também no servidor
             extrairEGuardarDados(respostaTexto);
 
             setMensagens(prev => [...prev, {
