@@ -158,17 +158,17 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
   };
 
   return (
-    <div className="fixed inset-0 z-[800] bg-[#0d0e12] flex flex-col p-6 overflow-y-auto text-white">
+    <div className="fixed inset-0 z-[800] bg-neutral-950 flex flex-col px-4 py-4 overflow-y-auto text-white">
       <header className="flex justify-between items-center mb-6">
-        <button onClick={aoFechar} className="text-sky-400 font-bold text-xs uppercase tracking-widest hover:text-white">← Sair</button>
-        <h3 className="font-black italic text-sky-400 uppercase tracking-widest">{modalidade === 'ia' ? 'Mentor IA Pro' : 'Treino Fixo'}</h3>
+        <button onClick={aoFechar} className="text-emerald-400 font-semibold text-xs uppercase tracking-wide hover:text-neutral-50 h-12 pr-4">← Sair</button>
+        <h3 className="font-black italic text-emerald-400 uppercase tracking-widest">{modalidade === 'ia' ? 'Mentor IA Pro' : 'Treino Fixo'}</h3>
       </header>
 
       {/* 🔥 MODAL DE VÍDEO ATUALIZADO (RODA MP4 E GIF) */}
       {gifAtivo && (
-        <div className="fixed inset-0 z-[9999] bg-black/95 flex flex-col items-center justify-center p-4" onClick={() => setGifAtivo(null)}>
-          <div className="w-full max-w-sm bg-gray-900 rounded-[2rem] p-4 border border-sky-500/50" onClick={e => e.stopPropagation()}>
-            <h4 className="text-center font-black uppercase text-sky-400 mb-4 text-lg">{gifAtivo.nome}</h4>
+        <div className="fixed inset-0 z-[9999] bg-neutral-950/95 flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4" onClick={() => setGifAtivo(null)}>
+          <div className="w-full max-w-sm bg-neutral-900 rounded-t-3xl sm:rounded-3xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border border-white/5 max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
+            <h4 className="text-center font-black uppercase text-emerald-400 mb-4 text-lg">{gifAtivo.nome}</h4>
 
             {/* Verifica se a URL é um MP4 ou um GIF */}
             {gifAtivo.url?.includes('.mp4') ? (
@@ -182,7 +182,7 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
               <video src={gifAtivo.url2} autoPlay loop muted playsInline className="w-full rounded-xl mt-2" />
             )}
 
-            <button onClick={() => setGifAtivo(null)} className="w-full mt-4 bg-sky-600 text-white py-3 rounded-xl font-black uppercase hover:bg-sky-500 transition-all text-base">Fechar</button>
+            <button onClick={() => setGifAtivo(null)} className="w-full h-12 mt-4 bg-emerald-500 text-neutral-950 rounded-xl font-black uppercase hover:bg-emerald-500 transition-all text-base">Fechar</button>
           </div>
         </div>
       )}
@@ -192,53 +192,53 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
           <div className="text-center">
             <div className={`text-5xl mb-2 ${carregandoIA ? 'animate-pulse' : ''}`}>📋</div>
             <h2 className="text-xl font-black uppercase tracking-tighter">{carregandoIA ? "Recalculando seu plano..." : "Reavaliação"}</h2>
-            <p className="text-xs text-gray-400 mt-1">Atualize seus dados: a IA recalcula calorias, água e monta um treino novo.</p>
+            <p className="text-xs text-neutral-400 mt-1">Atualize seus dados: a IA recalcula calorias, água e monta um treino novo.</p>
           </div>
 
-          <label className="text-[11px] font-black uppercase text-gray-400">Peso de hoje (kg)
+          <label className="text-[11px] font-black uppercase text-neutral-400">Peso de hoje (kg)
             <input required inputMode="decimal" value={reavaliacao.peso} onChange={e => setReavaliacao({ ...reavaliacao, peso: e.target.value })}
-              className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white text-lg font-black text-center outline-none focus:border-sky-500" placeholder="Ex.: 95,4" />
+              className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white text-lg font-black text-center outline-none focus:border-emerald-500" placeholder="Ex.: 95,4" />
           </label>
 
           <div>
-            <p className="text-[11px] font-black uppercase text-gray-400 mb-1">Objetivo agora</p>
+            <p className="text-[11px] font-black uppercase text-neutral-400 mb-1">Objetivo agora</p>
             <div className="grid grid-cols-3 gap-2">
               {[["Emagrecimento", "🔥"], ["Hipertrofia", "💪"], ["Manutenção", "⚖️"]].map(([valor, icone]) => (
                 <button type="button" key={valor} onClick={() => setReavaliacao({ ...reavaliacao, meta: valor })}
-                  className={`p-3 rounded-xl text-[11px] font-black uppercase ${reavaliacao.meta === valor ? "bg-sky-600 text-white" : "bg-gray-800 text-gray-300"}`}>{icone}<br />{valor}</button>
+                  className={`min-h-12 p-3 rounded-xl text-[11px] font-black uppercase ${reavaliacao.meta === valor ? "bg-emerald-600 text-white" : "bg-neutral-800 text-neutral-300"}`}>{icone}<br />{valor}</button>
               ))}
             </div>
           </div>
 
           <div className="grid grid-cols-2 gap-3">
-            <label className="text-[11px] font-black uppercase text-gray-400">Dias por semana
+            <label className="text-[11px] font-black uppercase text-neutral-400">Dias por semana
               <select value={reavaliacao.diasTreino} onChange={e => setReavaliacao({ ...reavaliacao, diasTreino: e.target.value })}
-                className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white font-black outline-none focus:border-sky-500">
+                className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-black outline-none focus:border-emerald-500">
                 {["2", "3", "4", "5", "6"].map(d => <option key={d} value={d}>{d} dias</option>)}
               </select>
             </label>
-            <label className="text-[11px] font-black uppercase text-gray-400">Nível
+            <label className="text-[11px] font-black uppercase text-neutral-400">Nível
               <select value={reavaliacao.nivel} onChange={e => setReavaliacao({ ...reavaliacao, nivel: e.target.value })}
-                className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white font-black outline-none focus:border-sky-500">
+                className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-black outline-none focus:border-emerald-500">
                 {["Iniciante", "Intermediário", "Avançado"].map(n => <option key={n}>{n}</option>)}
               </select>
             </label>
           </div>
 
-          <label className="text-[11px] font-black uppercase text-gray-400">Horário do treino
+          <label className="text-[11px] font-black uppercase text-neutral-400">Horário do treino
             <input type="time" value={reavaliacao.horarioTreino} onChange={e => setReavaliacao({ ...reavaliacao, horarioTreino: e.target.value })}
-              className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white font-black outline-none focus:border-sky-500" />
+              className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-black outline-none focus:border-emerald-500" />
           </label>
 
-          <label className="text-[11px] font-black uppercase text-gray-400">Lesões ou dores
+          <label className="text-[11px] font-black uppercase text-neutral-400">Lesões ou dores
             <input value={reavaliacao.lesoes} onChange={e => setReavaliacao({ ...reavaliacao, lesoes: e.target.value })}
-              className="mt-1 w-full bg-gray-900 border border-gray-700 rounded-xl p-3 text-white font-bold outline-none focus:border-sky-500" placeholder="Ex.: joelho direito, lombar (ou deixe vazio)" />
+              className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-bold outline-none focus:border-emerald-500" placeholder="Ex.: joelho direito, lombar (ou deixe vazio)" />
           </label>
 
-          <button disabled={carregandoIA} className="w-full bg-sky-600 p-5 rounded-[1.5rem] font-black uppercase italic shadow-lg shadow-sky-900/50 active:scale-95 transition-all disabled:opacity-60">
+          <button disabled={carregandoIA} className="w-full h-12 bg-emerald-500 text-neutral-950 rounded-xl font-semibold uppercase shadow-lg shadow-emerald-500/20 active:scale-95 transition-all disabled:opacity-60">
             {carregandoIA ? "⏳ A IA está montando..." : "🤖 Recalcular meu plano"}
           </button>
-          <button type="button" disabled={carregandoIA} onClick={() => setEtapaIA(planoSemanalIA.length ? 'treino_ia' : 'escolher_objetivo')} className="text-xs font-black uppercase text-gray-400">Cancelar</button>
+          <button type="button" disabled={carregandoIA} onClick={() => setEtapaIA(planoSemanalIA.length ? 'treino_ia' : 'escolher_objetivo')} className="h-12 text-xs font-black uppercase text-neutral-400">Cancelar</button>
         </form>
       ) : modalidade === 'ia' && etapaIA === 'resultado_reavaliacao' && resultadoReavaliacao ? (
         <div className="flex flex-col gap-4 pb-10 max-w-md w-full mx-auto">
@@ -252,24 +252,24 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
               ["Calorias", `${resultadoReavaliacao.antes.calorias ?? "--"}`, `${resultadoReavaliacao.depois.calorias ?? "--"} kcal`],
               ["Água", `${resultadoReavaliacao.antes.aguaLitros ?? "--"} L`, `${resultadoReavaliacao.depois.aguaLitros ?? "--"} L`],
             ].map(([rotulo, antes, depois]) => (
-              <div key={rotulo} className="bg-gray-900 border border-gray-800 rounded-xl p-3">
-                <p className="text-[10px] font-black uppercase text-gray-400">{rotulo}</p>
-                <p className="text-[11px] text-gray-500 line-through">{antes}</p>
+              <div key={rotulo} className="bg-neutral-900 border border-white/5 rounded-xl p-3">
+                <p className="text-[10px] font-black uppercase text-neutral-400">{rotulo}</p>
+                <p className="text-[11px] text-neutral-500 line-through">{antes}</p>
                 <p className="text-sm font-black text-white">{depois}</p>
               </div>
             ))}
           </div>
           {resultadoReavaliacao.antes.meta !== resultadoReavaliacao.depois.meta && (
-            <p className="text-xs text-center font-bold text-sky-300">Objetivo: {resultadoReavaliacao.antes.meta} → {resultadoReavaliacao.depois.meta}</p>
+            <p className="text-xs text-center font-bold text-emerald-300">Objetivo: {resultadoReavaliacao.antes.meta} → {resultadoReavaliacao.depois.meta}</p>
           )}
-          <div className="bg-sky-600/10 border border-sky-500/30 rounded-2xl p-4">
-            <p className="text-sm font-bold text-gray-100">{resultadoReavaliacao.sugestao}</p>
+          <div className="bg-emerald-600/10 border border-emerald-500/30 rounded-2xl p-4">
+            <p className="text-sm font-bold text-neutral-100">{resultadoReavaliacao.sugestao}</p>
           </div>
           {resultadoReavaliacao.exerciciosRemovidosPorLesao?.length > 0 && (
             <p className="text-[11px] text-amber-300 font-bold">🩹 Evitados por lesão: {resultadoReavaliacao.exerciciosRemovidosPorLesao.join(", ")}</p>
           )}
-          <p className="text-[11px] text-gray-400">🍽️ Para o cardápio novo, abra o <b>Chat & Consultoria</b> e peça: "monte meu cardápio novo". Ele já usa o peso e o objetivo atualizados.</p>
-          <button onClick={() => setEtapaIA('treino_ia')} className="w-full bg-sky-600 p-5 rounded-[1.5rem] font-black uppercase italic shadow-lg shadow-sky-900/50 active:scale-95 transition-all">🏋️ Ver meu novo treino</button>
+          <p className="text-[11px] text-neutral-400">🍽️ Para o cardápio novo, abra o <b>Chat & Consultoria</b> e peça: "monte meu cardápio novo". Ele já usa o peso e o objetivo atualizados.</p>
+          <button onClick={() => setEtapaIA('treino_ia')} className="w-full h-12 bg-emerald-500 text-neutral-950 rounded-xl font-semibold uppercase shadow-lg shadow-emerald-500/20 active:scale-95 transition-all">🏋️ Ver meu novo treino</button>
         </div>
       ) : modalidade === 'ia' && etapaIA === 'escolher_objetivo' ? (
         <div className="flex-1 flex flex-col justify-center gap-6">
@@ -278,13 +278,13 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
             <h2 className="text-2xl font-black uppercase tracking-tighter">{carregandoIA ? "Calculando..." : "Defina seu Foco"}</h2>
           </div>
           {/* ✅ Mostra o que a IA vai usar do cadastro (dias, nível, lesões) */}
-          <div className="bg-gray-900 border border-sky-500/30 rounded-2xl p-4 text-center -mt-2">
-            <p className="text-[10px] text-sky-400 uppercase font-black tracking-widest mb-1">A IA vai usar o seu cadastro</p>
-            <p className="text-sm font-bold text-gray-200">
+          <div className="bg-neutral-900 border border-emerald-500/30 rounded-2xl p-4 text-center -mt-2">
+            <p className="text-[10px] text-emerald-400 uppercase font-black tracking-widest mb-1">A IA vai usar o seu cadastro</p>
+            <p className="text-sm font-bold text-neutral-200">
               {String(perfil?.diasTreino || "5").match(/\d+/)?.[0] || 5} dias/semana · {perfil?.nivel || "Intermediário"}
               {perfil?.lesoes && !/^\s*(nenhuma?|n[aã]o)?\s*$/i.test(perfil.lesoes) ? ` · Protege: ${perfil.lesoes}` : " · Sem lesões"}
             </p>
-            <p className="text-[10px] text-gray-500 mt-1">Para mudar dias, nível ou lesões, edite seu perfil antes de gerar.</p>
+            <p className="text-[10px] text-neutral-500 mt-1">Para mudar dias, nível ou lesões, edite seu perfil antes de gerar.</p>
           </div>
           {[
             { valor: "Hipertrofia", rotulo: "💪 Hipertrofia" },
@@ -293,30 +293,30 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
             const doCadastro = new RegExp(valor.slice(0, 6), "i").test(String(perfil?.meta || ""));
             return (
               <button key={valor} disabled={carregandoIA} onClick={() => gerarTreinoIA(valor)}
-                className={`w-full p-8 rounded-[2rem] font-black uppercase italic active:scale-95 transition-all text-lg ${doCadastro ? "bg-sky-600 shadow-lg shadow-sky-900/50" : "bg-white/10 border border-white/20"}`}>
+                className={`w-full p-6 rounded-3xl font-black uppercase italic active:scale-95 transition-all text-lg ${doCadastro ? "bg-emerald-500 text-neutral-950 shadow-lg shadow-emerald-500/20" : "bg-neutral-900 border border-white/5"}`}>
                 {rotulo}
                 {doCadastro && <span className="block text-[10px] not-italic tracking-widest mt-1 opacity-90">✓ Seu objetivo no cadastro</span>}
               </button>
             );
           })}
-          <p className="text-[10px] text-center text-gray-500">O cardápio do chat segue o objetivo do cadastro. Se escolher outro aqui, só o treino muda.</p>
+          <p className="text-[10px] text-center text-neutral-500">O cardápio do chat segue o objetivo do cadastro. Se escolher outro aqui, só o treino muda.</p>
         </div>
       ) : (
         <div className="flex flex-col gap-5 pb-10">
           {modalidade === 'ia' && planoSemanalIA.length > 0 && (
             <>
-              <div className="bg-gray-900 border border-sky-500/30 p-4 rounded-[1.5rem] mb-2 text-center">
-                <p className="text-xs text-sky-400 uppercase font-black tracking-widest mb-1">Planejamento Ativo</p>
+              <div className="bg-neutral-900 border border-emerald-500/30 p-4 rounded-2xl mb-2 text-center">
+                <p className="text-xs text-emerald-400 uppercase font-black tracking-widest mb-1">Planejamento Ativo</p>
                 <h4 className="text-base font-black uppercase italic">{faseTreino || "Plano Elite IA"}</h4>
                 {/* ✅ Treino salvo de uma versão antiga (sem descanso): convida a refazer */}
                 {!planoSemanalIA.some(d => (d.exercicios || []).some(e => e.descanso)) && (
                   <p className="text-[11px] text-amber-300 font-bold mt-2">⚠️ Este treino é de uma versão antiga. Gere um novo: agora com tempo de descanso, semana equilibrada e proteção para lesões.</p>
                 )}
-                <button onClick={abrirReavaliacao} className="mt-3 text-[11px] font-black uppercase tracking-wider text-sky-300 border border-sky-500/40 rounded-full px-4 py-1.5 hover:bg-sky-600 hover:text-white transition-colors">🔄 Reavaliar e gerar novo treino</button>
+                <button onClick={abrirReavaliacao} className="mt-3 text-[11px] font-black uppercase tracking-wider text-emerald-300 border border-emerald-500/40 rounded-full px-4 py-1.5 hover:bg-emerald-600 hover:text-white transition-colors">🔄 Reavaliar e gerar novo treino</button>
               </div>
               <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none overscroll-x-contain w-full max-w-full">
                 {diasSemanas.map((dia) => (
-                  <button key={dia} onClick={() => setDiaSelecionado(dia)} className={`px-4 py-2 rounded-full text-xs font-black uppercase transition-all ${diaSelecionado === dia ? 'bg-sky-600 text-white shadow-lg shadow-sky-500/30' : 'bg-gray-800 text-gray-300'}`}>{dia.slice(0, 3)}</button>
+                  <button key={dia} onClick={() => setDiaSelecionado(dia)} className={`px-4 h-12 rounded-full text-xs font-black uppercase transition-all ${diaSelecionado === dia ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/30' : 'bg-neutral-800 text-neutral-300'}`}>{dia.slice(0, 3)}</button>
                 ))}
               </div>
             </>
@@ -328,7 +328,7 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
                 <button
                   key={letra}
                   onClick={() => setTreinoFixosAtivo(letra)}
-                  className={`px-4 py-2 rounded-full text-sm font-black whitespace-nowrap transition-all ${treinoFixosAtivo === letra ? 'bg-sky-600 text-white shadow-lg shadow-sky-500/30' : 'bg-white/10 text-gray-400 hover:bg-white/20'}`}
+                  className={`px-4 h-12 rounded-full text-sm font-black whitespace-nowrap transition-all ${treinoFixosAtivo === letra ? 'bg-emerald-600 text-white shadow-lg shadow-emerald-500/30' : 'bg-white/10 text-neutral-400 hover:bg-white/20'}`}
                 >
                   {letra === 'Casa' ? 'Treino Casa ⏱️' : `Ficha ${letra}`}
                 </button>
@@ -341,28 +341,28 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
             if (modalidade === 'ia') {
               const rotina = planoSemanalIA.find(t => String(t.dia || "").toLowerCase().includes(diaSelecionado.toLowerCase()));
               exerciciosDoDia = rotina?.exercicios || [];
-              if (exerciciosDoDia.length === 0) return <div className="bg-gray-900 p-8 rounded-[2rem] text-center border border-white/10"><p className="text-gray-400 text-sm font-black uppercase italic">Descanso! 🧘‍♂️</p></div>;
+              if (exerciciosDoDia.length === 0) return <div className="bg-neutral-900 p-8 rounded-3xl text-center border border-white/5"><p className="text-neutral-400 text-sm font-black uppercase">Descanso! 🧘‍♂️</p></div>;
               if (rotina?.foco) {
                 exerciciosDoDia = [{ __foco: rotina.foco }, ...exerciciosDoDia];
               }
             } else { exerciciosDoDia = treinosFixosData[treinoFixosAtivo]; }
 
             return exerciciosDoDia.map((ex, i) => ex.__foco ? (
-              <div key="foco" className="bg-sky-600/10 border border-sky-500/30 px-5 py-3 rounded-[1.5rem]">
-                <p className="text-[10px] text-sky-400 uppercase font-black tracking-widest">Foco do dia</p>
+              <div key="foco" className="bg-emerald-600/10 border border-emerald-500/30 px-5 py-3 rounded-2xl">
+                <p className="text-[10px] text-emerald-400 uppercase font-black tracking-widest">Foco do dia</p>
                 <p className="text-base font-black uppercase italic text-white">{ex.__foco}</p>
               </div>
             ) : (
-              <div key={i} className="bg-gray-900 border border-white/10 p-5 rounded-[2rem] shadow-xl">
+              <div key={i} className="bg-neutral-900 border border-white/5 p-5 rounded-3xl shadow-xl">
                 <h4 className="text-base font-black uppercase italic text-white mb-3">{ex.nome}</h4>
-                <div className="flex gap-2">
-                  <span className="bg-sky-600/20 text-sky-400 border border-sky-500/40 text-xs font-black px-3 py-1.5 rounded uppercase">{ex.series}X {ex.reps} REPS</span>
-                  {ex.descanso && <span className="bg-white/10 text-gray-300 text-[10px] font-black px-3 py-1.5 rounded uppercase">⏱ {ex.descanso}</span>}
+                <div className="flex flex-wrap items-center gap-2">
+                  <span className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-black px-3 py-1.5 rounded-lg uppercase tabular-nums">{ex.series}X {ex.reps} REPS</span>
+                  {ex.descanso && <span className="bg-white/10 text-neutral-300 text-[10px] font-black px-3 py-1.5 rounded uppercase">⏱ {ex.descanso}</span>}
 
                   {/* 🔥 BOTÃO QUE ACIONA A INTELIGÊNCIA UNIVERSAL */}
-                  <button onClick={() => handleAbrirVideo(ex)} className="bg-white/20 text-white text-xs font-black px-4 py-1.5 rounded-full uppercase hover:bg-sky-600 transition-all">▶ VER VÍDEO</button>
+                  <button onClick={() => handleAbrirVideo(ex)} className="bg-neutral-800 text-neutral-50 text-xs font-black px-4 h-12 rounded-full uppercase hover:bg-emerald-500 hover:text-neutral-950 ml-auto transition-all">▶ VER VÍDEO</button>
                 </div>
-                {ex.obs && <div className="bg-black/50 p-3 rounded-xl mt-3 border-l-4 border-sky-500"><p className="text-gray-300 text-xs font-bold uppercase italic"><span className="text-sky-400 font-black">Coach:</span> {ex.obs}</p></div>}
+                {ex.obs && <div className="bg-black/50 p-3 rounded-xl mt-3 border-l-4 border-emerald-500"><p className="text-neutral-300 text-xs font-bold uppercase italic"><span className="text-emerald-400 font-black">Coach:</span> {ex.obs}</p></div>}
               </div>
             ));
           })()}

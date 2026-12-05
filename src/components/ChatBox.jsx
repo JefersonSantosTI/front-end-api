@@ -1,7 +1,8 @@
 import { useState } from "react"
 
-const ChatBox = ({ onEnviarMensagem, desabilitado }) => {
-    const [mensagem, setMensagem] = useState('')
+const ChatBox = ({ onEnviarMensagem, desabilitado, textoInicial }) => {
+    // Atalhos do Radar da IA: o campo já nasce preenchido (sem enviar)
+    const [mensagem, setMensagem] = useState(textoInicial || '')
 
     const handleSubmit = (event) => {
         if (event) event.preventDefault();
@@ -12,7 +13,7 @@ const ChatBox = ({ onEnviarMensagem, desabilitado }) => {
     }
 
     return (
-        <div className="bg-transparent py-2 transition-all">
+        <div className="bg-transparent py-2 pb-[max(0.5rem,env(safe-area-inset-bottom))] transition-all">
             <form className="flex gap-2 sm:gap-3 items-end" onSubmit={handleSubmit}>
                 <textarea
                     rows={1}
@@ -20,20 +21,20 @@ const ChatBox = ({ onEnviarMensagem, desabilitado }) => {
                     onChange={(e) => setMensagem(e.target.value)}
                     placeholder={desabilitado ? "FAÇA O UPGRADE PARA CONTINUAR 🔒" : "Pergunte sobre treino ou dieta..."}
                     disabled={desabilitado}
-                    className={`flex-1 px-5 py-4 rounded-[1.5rem] outline-none text-base font-bold transition-all border resize-none min-h-[52px] max-h-[150px]
+                    className={`flex-1 px-4 py-3 rounded-2xl outline-none text-base font-medium transition-all border resize-none min-h-[48px] max-h-[150px]
                         ${desabilitado
-                            ? 'bg-gray-900/50 border-gray-800 text-gray-500 cursor-not-allowed opacity-50'
-                            : 'bg-gray-900 border-gray-800 text-white focus:border-emerald-500/50 focus:ring-1 focus:ring-emerald-500/20 placeholder-gray-400'
+                            ? 'bg-neutral-900/50 border-white/5 text-neutral-500 cursor-not-allowed opacity-50'
+                            : 'bg-neutral-900 border-white/5 text-neutral-50 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500'
                         }`}
                 />
 
                 <button
                     type="submit"
                     disabled={desabilitado || !mensagem.trim()}
-                    className={`h-[52px] px-6 rounded-[2rem] shadow-lg transition-all font-black uppercase text-xs tracking-widest flex-shrink-0
+                    className={`h-12 px-6 rounded-2xl shadow-lg transition-all font-semibold uppercase text-xs tracking-wide flex-shrink-0
                         ${desabilitado
-                            ? 'bg-gray-800 text-gray-500 cursor-not-allowed'
-                            : 'bg-emerald-500 text-black hover:scale-105 active:scale-95 shadow-emerald-500/10'
+                            ? 'bg-neutral-800 text-neutral-500 cursor-not-allowed'
+                            : 'bg-emerald-500 text-neutral-950 hover:bg-emerald-400 active:scale-95 shadow-emerald-500/10'
                         }`}
                 >
                     {desabilitado ? "🔒" : "Enviar"}

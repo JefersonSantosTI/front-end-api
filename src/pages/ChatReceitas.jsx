@@ -4,7 +4,7 @@ import ChatBox from "../components/ChatBox";
 import { api } from "../services/api";
 
 // eslint-disable-next-line no-unused-vars
-const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setTreinoIAPescado, perfil }) => {
+const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setTreinoIAPescado, perfil, perguntaInicial }) => {
     const [loading, setLoading] = useState(false);
     const [mensagens, setMensagens] = useState([]);
     const [mostrarBotãoUpgrade, setMostrarBotãoUpgrade] = useState(false);
@@ -135,19 +135,19 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
 
 
     return (
-        <div className="flex flex-col h-full font-sans bg-gray-950 text-white">
-            <main className="flex-1 relative overflow-hidden bg-gray-950">
+        <div className="flex flex-col h-full font-sans bg-neutral-950 text-neutral-50">
+            <main className="flex-1 relative overflow-hidden bg-neutral-950">
                 <div className="absolute inset-0 overflow-y-auto px-4 py-4 z-10 custom-scrollbar">
                     <div className="max-w-2xl mx-auto w-full pb-10">
                         <ListaMessagens mensagens={mensagens} loading={loading} />
 
                         {mostrarBotãoUpgrade && !isVip && (
-                            <div className="w-full mt-8 flex flex-col items-center animate-in zoom-in duration-300">
-                                <div className="bg-orange-500/10 border border-orange-500/20 p-6 rounded-[2.5rem] text-center mb-6">
-                                    <p className="text-orange-500 font-black uppercase text-sm tracking-widest mb-2">Limite do Teste Atingido</p>
-                                    <p className="text-gray-300 text-base font-bold italic">Assine o Plano VIP para liberar dietas ilimitadas e seu Mentor de Treino IA.</p>
+                            <div className="w-full mt-6 flex flex-col items-center animate-in zoom-in duration-300">
+                                <div className="bg-amber-400/10 border border-amber-400/20 p-5 rounded-3xl text-center mb-4">
+                                    <p className="text-amber-400 font-bold uppercase text-sm tracking-wide mb-2">Limite do Teste Atingido</p>
+                                    <p className="text-neutral-300 text-sm font-medium leading-relaxed">Assine o Plano VIP para liberar dietas ilimitadas e seu Mentor de Treino IA.</p>
                                 </div>
-                                <button onClick={aoPedirUpgrade} className="w-full max-w-xs bg-orange-500 text-white font-black py-5 rounded-[2rem] shadow-[0_10px_30px_rgba(249,115,22,0.3)] uppercase text-sm active:scale-95 transition-all">
+                                <button onClick={aoPedirUpgrade} className="w-full max-w-xs h-12 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-semibold rounded-xl shadow-[0_10px_30px_rgba(16,185,129,0.25)] uppercase text-sm tracking-wide active:scale-95 transition-all">
                                     🚀 Liberar Acesso VIP Agora
                                 </button>
                             </div>
@@ -156,11 +156,12 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
                     </div>
                 </div>
             </main>
-            <footer className="bg-gray-950 px-4 pb-6 pt-2 z-30">
+            <footer className="bg-neutral-950 border-t border-white/5 px-4 pb-4 pt-2 z-30">
                 <div className="max-w-2xl mx-auto">
                     <ChatBox
                         onEnviarMensagem={onEnviarMensagem}
                         desabilitado={loading || (mostrarBotãoUpgrade && !isVip)}
+                        textoInicial={perguntaInicial}
                     />
                 </div>
             </footer>
