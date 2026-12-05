@@ -11,28 +11,20 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['favicon.ico', 'apple-touch-icon.png', 'logo192.png'],
+      includeAssets: ['favicon.ico', 'logo192.png', 'logo512.png', 'manifest-usuario.webmanifest', 'manifest-pro.webmanifest'],
+
+      // ✅ DOIS APPS: o VitePWA NÃO gera mais um manifest único.
+      // Os manifests ficam em public/ (manifest-usuario e manifest-pro) e o
+      // index.html escolhe qual usar pelo endereço (/ ou /pro).
+      manifest: false,
+
       workbox: {
-        // ✅ NOVO: o Service Worker gerado pelo VitePWA passa a carregar o
-        // public/push-handler.js, que é quem MOSTRA a notificação de água.
-        // Antes o app registrava um segundo SW ('/service-worker.js') no mesmo
-        // escopo e os dois ficavam se substituindo — por isso o push falhava.
+        // O Service Worker gerado carrega o public/push-handler.js, que mostra
+        // a notificação de água e trata o botão "✅ Bebi".
         importScripts: ['push-handler.js'],
+        // /pro e qualquer outra rota abrem o app mesmo sem internet
+        navigateFallback: 'index.html',
       },
-      manifest: {
-        name: 'Treino Fit - Consultoria IA',
-        short_name: 'Treino Fit',
-        description: 'Sua dieta e treino personalizados com IA',
-        theme_color: '#10b981',
-        background_color: '#0f172a',
-        display: 'standalone',
-        start_url: '/',
-        icons: [
-          { src: 'logo192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'logo512.png', sizes: '512x512', type: 'image/png' },
-          { src: 'logo512.png', sizes: '512x512', type: 'image/png', purpose: 'any maskable' }
-        ]
-      }
     })
   ],
 })

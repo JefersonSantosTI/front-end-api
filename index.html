@@ -5,35 +5,48 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
     <title>Treino Fit</title>
 
-    <!-- ✅ CORRIGIDO: Agora ele usa a sua logo192 que já existe na pasta public -->
     <link rel="icon" type="image/png" href="/logo192.png" />
-
-    <!-- descrição para SEO -->
     <meta name="description" content="Treino Fit - Assistente inteligente para treinos e alimentação saudável." />
-
-    <!-- cor da barra no mobile -->
     <meta name="theme-color" content="#10b981" />
 
-    <!-- 👇 SCRIPT NINJA ADICIONADO AQUI 👇 -->
-    <script>
-      window.addEventListener('DOMContentLoaded', () => {
-        // Verifica se na barra de endereços do navegador tem a palavra "/personal"
-        if (window.location.pathname.includes('/personal')) {
-          // Procura a tag de manifest que o Vite cria automaticamente
-          const manifestTag = document.querySelector('link[rel="manifest"]');
-          
-          if (manifestTag) {
-            // Se achar, troca silenciosamente para o do Personal!
-            manifestTag.href = '/manifest-personal.json';
-          }
-        }
-      });
-    </script>
-    <!-- 👆 FIM DO SCRIPT NINJA 👆 -->
+    <!-- iPhone: ícone, tela cheia e nome do app na tela de início -->
+    <link rel="apple-touch-icon" href="/logo192.png" />
+    <meta name="apple-mobile-web-app-capable" content="yes" />
+    <meta name="mobile-web-app-capable" content="yes" />
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
 
+    <!--
+      ✅ ESCOLHA DO APP (antes do React carregar)
+      - /pro, /personal ou link de matrícula (?ref=)  -> Treino Fit PRO (personal e aluno)
+      - qualquer outro endereço                      -> Treino Fit (usuário final)
+      Links antigos (/personal e /?ref=) passam para /pro, mantendo o ?ref=.
+      O manifest é criado aqui (e não trocado depois), para o celular nunca
+      ler o manifest errado na hora de instalar.
+      Mesma regra de src/areaApp.js.
+    -->
+    <script>
+      (function () {
+        var caminho = location.pathname, busca = location.search;
+        var pro = /^\/(pro|personal)(\/|$)/i.test(caminho) || /[?&]ref=/.test(busca);
+        if (pro && !/^\/pro(\/|$)/i.test(caminho)) {
+          history.replaceState(null, "", "/pro" + busca);
+        }
+        var nome = pro ? "Treino Fit PRO" : "Treino Fit";
+        document.title = nome;
+
+        var manifest = document.createElement("link");
+        manifest.rel = "manifest";
+        manifest.href = pro ? "/manifest-pro.webmanifest" : "/manifest-usuario.webmanifest";
+        document.head.appendChild(manifest);
+
+        var titulo = document.createElement("meta");
+        titulo.name = "apple-mobile-web-app-title";
+        titulo.content = nome;
+        document.head.appendChild(titulo);
+      })();
+    </script>
   </head>
-  
-  <!-- ✅ CORRIGIDO: Deixei apenas UM body, unindo as cores -->
+
   <body class="bg-gray-950">
     <div id="root"></div>
     <script type="module" src="/src/main.jsx"></script>

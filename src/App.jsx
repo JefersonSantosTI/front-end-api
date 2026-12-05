@@ -2,6 +2,7 @@ import { useState, useEffect, useCallback, useRef, createElement } from "react";
 import HomeUsuario from './services/HomeUsuario';
 import HomePersonal from './services/HomePersonal';
 import ControleDeCarga from './Progrecaodecarga';
+import { CAMINHO_PRO, ehAreaPro, rodandoComoApp, aplicarIdentidadeDoApp, sincronizarUrlComEtapa } from './areaApp';
 import './Home.css';
 import { toBlob } from 'html-to-image';
 import { GoogleOAuthProvider, GoogleLogin } from '@react-oauth/google';
@@ -528,22 +529,44 @@ useEffect(() => {
     if (etapa === "verificando") {
         const personalSalvo = localStorage.getItem("treino_fit_personal");
         const usuarioSalvo = localStorage.getItem("usuario_whatsapp");
-
         const alunoSalvo = localStorage.getItem("treino_fit_aluno");
 
-        if (personalSalvo) {
-            setPersonalLogado(JSON.parse(personalSalvo));
-            setEtapa("personal");
-        } else if (alunoSalvo) {
-            // ✅ Aluno não precisa digitar o WhatsApp toda vez que abre o app (ou toca na notificação)
-            entrarComoAluno(alunoSalvo, { silencioso: true });
+        // ✅ Cada área só abre a própria sessão:
+        //    /pro -> personal ou aluno | /  -> usuário comum
+        const abrirAreaPro = () => {
+            if (personalSalvo) {
+                setPersonalLogado(JSON.parse(personalSalvo));
+                setEtapa("personal");
+            } else if (alunoSalvo) {
+                // Aluno não precisa digitar o WhatsApp toda vez que abre o app (ou toca na notificação)
+                entrarComoAluno(alunoSalvo, { silencioso: true });
+            } else {
+                // App PRO instalado e ainda sem login: vai direto ao Portal do Aluno
+                // (no iPhone o app instalado tem memória separada do Safari)
+                setEtapa(rodandoComoApp() ? "login_aluno" : "triagem");
+            }
+        };
+
+        if (ehAreaPro()) {
+            abrirAreaPro();
         } else if (usuarioSalvo) {
             sincronizarComBanco(usuarioSalvo);
+        } else if (personalSalvo || alunoSalvo) {
+            // Compatibilidade: apps instalados antes desta versão abrem em "/".
+            // Quem tem sessão de personal/aluno é levado para /pro.
+            window.history.replaceState({}, "", CAMINHO_PRO);
+            aplicarIdentidadeDoApp(true);
+            abrirAreaPro();
         } else {
             setEtapa("triagem");
         }
     }
 }, [etapa, sincronizarComBanco]);
+
+// ✅ URL, nome e manifest acompanham a tela aberta (aluno/personal ficam em /pro)
+useEffect(() => {
+    if (etapa !== "verificando") sincronizarUrlComEtapa(etapa);
+}, [etapa]);
 
 
 // =========================================================================
@@ -1347,11 +1370,8 @@ if (etapa === "verificando") {
 if (etapa === "login") return <Login aoLogar={handleLogin} aoVoltar={() => setEtapa("triagem")} />;
 
 if (etapa === "triagem") {
-    // Verifica a URL que o visitante digitou no navegador
-    const urlAtual = window.location.pathname;
-
-    // Se a URL tiver /pro ou /personal, mostra a tela focada em gestão
-    if (urlAtual === "/pro" || urlAtual === "/personal") {
+    // /pro (ou o link antigo /personal) mostra a tela focada em gestão
+    if (ehAreaPro()) {
         return <HomePersonal setEtapa={setEtapa} />;
     }
 
@@ -1422,6 +1442,7 @@ if (etapa === "login_aluno") {
                     />
                     <div className="flex flex-col gap-3 font-bold">
                         <button type="submit" className="w-full bg-blue-600 hover:bg-blue-500 text-white p-4 rounded-xl text-xs uppercase tracking-wider transition-colors shadow-md">Entrar no App</button>
+                        <button type="button" onClick={() => setEtapa("login_personal")} className="w-full bg-transparent border border-emerald-500/30 hover:bg-emerald-500/10 p-4 rounded-xl text-xs uppercase tracking-wider text-emerald-400 transition-colors">Sou Personal Trainer</button>
                         <button type="button" onClick={() => setEtapa("triagem")} className="w-full bg-transparent border border-neutral-800 hover:bg-neutral-800 p-4 rounded-xl text-xs uppercase tracking-wider text-neutral-400 transition-colors">Voltar para Início</button>
                     </div>
                 </form>
@@ -1467,7 +1488,7 @@ if (etapa === "matricula_externa") {
                                 : "🎉 Análise concluída! Sua ficha já está na mesa do Personal. Entre no Portal do Aluno com seu WhatsApp.");
                             // ✅ Vai direto para o Portal do Aluno com o WhatsApp preenchido
                             // (antes recarregava e, no navegador do personal, abria o painel dele)
-                            window.history.replaceState({}, "", "/");
+                            window.history.replaceState({}, "", CAMINHO_PRO); // ✅ fica no app PRO (aluno)
                             setCodigoAcessoAluno(novoAlunoForm.whatsapp || "");
                             setEtapa("login_aluno");
                         } else if (data.limiteExcedido) {
@@ -2066,7 +2087,7 @@ if (etapa === "personal") {
                                 if (!personalLogado?.assinaturaAtiva && alunosPersonal.length >= 2) {
                                     return setModalPlanosPersonal(true);
                                 }
-                                const link = `${window.location.origin}?ref=${personalLogado?._id}`;
+                                const link = `${window.location.origin}${CAMINHO_PRO}?ref=${personalLogado?._id}`;
                                 navigator.clipboard.writeText(link);
                                 alert(`🔗 Link copiado com sucesso!\n\nEnvie este link no WhatsApp do seu aluno:\n\n${link}`);
                             }} className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-black px-5 py-3.5 rounded-xl transition-colors uppercase flex-1 sm:flex-none text-center shadow-[0_5px_15px_rgba(37,99,235,0.3)] flex items-center justify-center gap-2">
