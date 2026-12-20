@@ -2175,7 +2175,7 @@ function App() {
                                     <div className="min-w-0">
                                         <p className="text-xs font-semibold uppercase tracking-wide opacity-70 mb-1">{rotulo}</p>
                                     {!isVip && <span className="inline-flex items-center gap-1 mb-1.5 text-[11px] font-semibold bg-neutral-950/20 text-neutral-950 px-2 py-0.5 rounded-full">🔒 Treino com IA é do plano Premium</span>}
-                                        <p className="text-2xl font-bold tracking-tight leading-tight truncate">{titulo}</p>
+                                        <p className="text-2xl font-bold tracking-tight leading-tight line-clamp-2">{titulo}</p>
                                         <p className="text-sm font-medium opacity-80 mt-1">{subtitulo}</p>
                                     </div>
                                     <div className="shrink-0 w-14 h-14 rounded-2xl bg-neutral-950/15 flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
