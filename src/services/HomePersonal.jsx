@@ -215,7 +215,7 @@ export default function HomePersonal({ setEtapa }) {
                     <div className="w-[280px] bg-neutral-800/60 border-4 border-white/5 rounded-[2.5rem] p-4 shadow-2xl relative z-10 rotate-3 hover:rotate-0 transition-transform duration-500">
                         <div className="w-full aspect-[9/16] bg-gradient-to-b from-blue-900/80 to-neutral-900 rounded-[1.5rem] border border-blue-500/50 flex flex-col items-center justify-between p-6 relative overflow-hidden">
                             <div className="text-center w-full mt-4">
-                                <p className="text-[9px] font-mono font-bold text-blue-400 uppercase tracking-widest mb-2 bg-neutral-800/60/80 px-2 py-1 rounded-lg border border-blue-500/30 inline-block">Treino Fit App</p>
+                                <p className="text-[9px] font-mono font-bold text-blue-400 uppercase tracking-widest mb-2 bg-neutral-800/80 px-2 py-1 rounded-lg border border-blue-500/30 inline-block">Treino Fit App</p>
                                 <h3 className="text-4xl font-bold text-white uppercase tracking-tighter drop-shadow-lg">TREINO<br />PAGO!</h3>
                             </div>
                             <div className="w-full space-y-3">
