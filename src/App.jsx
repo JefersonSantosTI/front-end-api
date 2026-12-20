@@ -3121,6 +3121,7 @@ function App() {
                                                                 cargaUltimoTreino={ultimaCarga}
                                                                 alunoId={alunoLogado?.id || alunoLogado?._id}
                                                                 API_URL={API_URL} /* 🔥 ISSO FALTAVA AQUI PARA CONECTAR NO BACKEND 🔥 */
+                                                                historico={historicoDoExercicio}
                                                             />
                                                         );
                                                     })()}

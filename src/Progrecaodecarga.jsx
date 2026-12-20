@@ -1,11 +1,21 @@
 import { useState } from 'react';
+import { sugerirCarga } from './components/sugestaoCarga';
 
 // ✅ ADICIONAMOS O 'alunoId' AQUI NAS PROPS
 // ✅ ADICIONAMOS A API_URL AQUI NAS PROPS!
-export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alunoId, API_URL }) {
+// ✅ 'historico' (opcional): registros anteriores DESTE exercício { data, carga, esforco }
+export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alunoId, API_URL, historico = [] }) {
     const [cargaAtual, setCargaAtual] = useState(cargaUltimoTreino || 0);
     const [esforco, setEsforco] = useState(null);
     const [salvo, setSalvo] = useState(false);
+    // 💡 Séries confirmadas agora (o histórico do aluno só atualiza no próximo login)
+    const [registrosSessao, setRegistrosSessao] = useState([]);
+    // 💡 Sugestão que o aluno dispensou (guarda o texto para não mostrar de novo a mesma)
+    const [sugestaoDispensada, setSugestaoDispensada] = useState(null);
+
+    const historicoCompleto = [...(historico || []), ...registrosSessao];
+    const sugestao = sugerirCarga(historicoCompleto);
+    const mostrarSugestao = sugestao && sugestaoDispensada !== sugestao.texto;
 
     const alterarCarga = (valor) => {
         setCargaAtual((prev) => (prev + valor > 0 ? prev + valor : 0));
@@ -33,6 +43,7 @@ export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alun
             const dados = await response.json();
             if (response.ok) {
                 console.log("Sucesso! Gravado no MongoDB:", dados);
+                setRegistrosSessao((prev) => [...prev, { data: new Date().toISOString(), exercicio: exercicioNome, carga: cargaAtual, esforco }]);
                 // ✅ Libera o botão de novo para a próxima série (antes ficava travado em "Salvo!")
                 setTimeout(() => { setSalvo(false); setEsforco(null); }, 1500);
             } else {
@@ -61,6 +72,27 @@ export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alun
                     <button onClick={() => alterarCarga(1)} className="w-12 h-12 flex items-center justify-center bg-neutral-800 hover:bg-neutral-700 active:scale-95 text-neutral-50 rounded-xl font-bold text-xl transition-all">+</button>
                 </div>
             </div>
+
+            {/* 💡 SUGESTÃO AUTOMÁTICA (só um convite, o aluno decide) */}
+            {mostrarSugestao && (
+                <div role="status" className={`mb-4 p-3 rounded-xl border flex items-start gap-3 animate-fade-in ${sugestao.tipo === 'subir' ? 'bg-emerald-500/10 border-emerald-500/20' : 'bg-amber-400/10 border-amber-400/20'}`}>
+                    <span className="text-lg leading-none mt-0.5" aria-hidden="true">{sugestao.tipo === 'subir' ? '💪' : '🧘'}</span>
+                    <div className="flex-1 min-w-0">
+                        <p className={`text-xs font-semibold uppercase tracking-wide ${sugestao.tipo === 'subir' ? 'text-emerald-400' : 'text-amber-400'}`}>{sugestao.titulo}</p>
+                        <p className="text-neutral-300 text-sm leading-snug mt-0.5">{sugestao.texto}</p>
+                        <div className="flex gap-2 mt-2">
+                            {cargaAtual !== sugestao.cargaSugerida && (
+                                <button type="button" onClick={() => setCargaAtual(sugestao.cargaSugerida)} className="h-9 px-3 rounded-lg bg-neutral-800 hover:bg-neutral-700 text-neutral-50 text-xs font-semibold active:scale-95 transition-all tabular-nums">
+                                    Usar {sugestao.cargaSugerida}kg
+                                </button>
+                            )}
+                            <button type="button" onClick={() => setSugestaoDispensada(sugestao.texto)} className="h-9 px-3 rounded-lg text-neutral-400 hover:text-neutral-200 text-xs font-semibold">
+                                Agora não
+                            </button>
+                        </div>
+                    </div>
+                </div>
+            )}
 
             <p className="text-neutral-400 text-xs font-semibold uppercase tracking-wide mb-2">Como foi o esforço?</p>
             <div className="flex gap-2 mb-4">
