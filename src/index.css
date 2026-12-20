@@ -110,3 +110,10 @@ html.app-instalado .min-h-screen {
 html.app-instalado .min-h-screen .sticky.top-0 {
   top: env(safe-area-inset-top, 0px);
 }
+
+/* Cartão padrão do app (tela inicial e portal do aluno): mesma superfície
+   e uma profundidade sutil, para todas as seções terem a mesma cara. */
+.cartao-app {
+  background-color: #15161b;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 12px 32px -16px rgba(0, 0, 0, .75);
+}
