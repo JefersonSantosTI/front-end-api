@@ -15,6 +15,8 @@ export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alun
     const [sugestaoDispensada, setSugestaoDispensada] = useState(null);
     // 📈 Gráfico de evolução (fechado por padrão para o cartão continuar enxuto)
     const [mostrarGrafico, setMostrarGrafico] = useState(false);
+    // 🔥 Comemoração quando o aluno sobe a carga em relação à última registrada
+    const [novaCarga, setNovaCarga] = useState(null);
 
     const historicoCompleto = [...(historico || []), ...registrosSessao];
     const sugestao = sugerirCarga(historicoCompleto);
@@ -46,6 +48,13 @@ export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alun
             const dados = await response.json();
             if (response.ok) {
                 console.log("Sucesso! Gravado no MongoDB:", dados);
+                // 🔥 Subiu a carga em relação à última registrada? Comemora (discreto, some sozinho)
+                const ultimoRegistro = historicoCompleto[historicoCompleto.length - 1];
+                const cargaAnterior = Number(ultimoRegistro?.carga ?? cargaUltimoTreino) || 0;
+                if (cargaAnterior > 0 && cargaAtual > cargaAnterior) {
+                    setNovaCarga(Number((cargaAtual - cargaAnterior).toFixed(1)));
+                    setTimeout(() => setNovaCarga(null), 2600);
+                }
                 setRegistrosSessao((prev) => [...prev, { data: new Date().toISOString(), exercicio: exercicioNome, carga: cargaAtual, esforco }]);
                 // ✅ Libera o botão de novo para a próxima série (antes ficava travado em "Salvo!")
                 setTimeout(() => { setSalvo(false); setEsforco(null); }, 1500);
@@ -107,6 +116,15 @@ export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alun
             <button onClick={salvarProgresso} disabled={esforco === null} className={`w-full h-12 rounded-xl font-semibold uppercase tracking-wide transition-all active:scale-95 ${salvo ? 'bg-emerald-400 text-neutral-950' : esforco !== null ? 'bg-emerald-500 text-neutral-950 hover:bg-emerald-400' : 'bg-neutral-800 text-neutral-500 cursor-not-allowed'}`}>
                 {salvo ? '✓ Salvo!' : 'Confirmar Série'}
             </button>
+
+            {/* 🔥 NOVA CARGA! (respeita "reduzir movimento": aparece sem animar) */}
+            {novaCarga !== null && (
+                <div role="status" className="mt-3 flex justify-center">
+                    <span className="animate-nova-carga inline-flex items-center gap-1.5 px-3 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-500/40 text-emerald-300 text-sm font-bold tabular-nums shadow-[0_0_24px_-6px_rgba(16,185,129,0.6)]">
+                        Nova carga! +{novaCarga.toLocaleString('pt-BR')}kg <span aria-hidden="true">🔥</span>
+                    </span>
+                </div>
+            )}
 
             {/* 📈 EVOLUÇÃO DESTE EXERCÍCIO */}
             {historicoCompleto.length > 0 && (
