@@ -1997,7 +1997,7 @@ function App() {
                                 <div className="flex items-center gap-1.5 mt-1">
                                     <span className={`w-1.5 h-1.5 rounded-full ${isVip ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`}></span>
                                     <p className="text-xs font-medium text-neutral-500 truncate">
-                                        Conta {isVip ? <span className="text-emerald-400">Premium Elite</span> : 'Free Tier'}
+                                        <span className="hidden min-[400px]:inline">Conta </span>{isVip ? <span className="text-emerald-400">Premium Elite</span> : 'Free Tier'}
                                     </p>
                                 </div>
                             </div>
@@ -2124,7 +2124,7 @@ function App() {
                                                 <Moon size={16} />
                                             </span>
                                             <div className="min-w-0">
-                                                <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400 truncate">{rotulo}</p>
+                                                <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400 truncate">{rotulo}{!isVip && <span className="ml-2 normal-case tracking-normal text-amber-400">🔒 Premium</span>}</p>
                                                 <p className="text-xs text-neutral-500 truncate">{proximo ? "Dia de recuperação muscular" : subtitulo}</p>
                                             </div>
                                         </div>
@@ -2174,6 +2174,7 @@ function App() {
                                 <div className="flex items-start justify-between gap-4">
                                     <div className="min-w-0">
                                         <p className="text-xs font-semibold uppercase tracking-wide opacity-70 mb-1">{rotulo}</p>
+                                    {!isVip && <span className="inline-flex items-center gap-1 mb-1.5 text-[11px] font-semibold bg-neutral-950/20 text-neutral-950 px-2 py-0.5 rounded-full">🔒 Treino com IA é do plano Premium</span>}
                                         <p className="text-2xl font-bold tracking-tight leading-tight truncate">{titulo}</p>
                                         <p className="text-sm font-medium opacity-80 mt-1">{subtitulo}</p>
                                     </div>
