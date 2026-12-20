@@ -209,49 +209,129 @@ const calcularMetaCalorica = (perfil) => {
     return Math.round(tmb * 1.45 - 500);
 };
 const FAIXAS_IMC = [
-    { largura: 14, cor: "bg-blue-500/60", nome: "Abaixo do peso", texto: "text-blue-400", de: 0, ate: 18.5 },
-    { largura: 26, cor: "bg-emerald-500/70", nome: "Peso normal", texto: "text-emerald-400", de: 18.5, ate: 25 },
-    { largura: 20, cor: "bg-amber-400/60", nome: "Sobrepeso", texto: "text-amber-400", de: 25, ate: 30 },
-    { largura: 40, cor: "bg-red-500/50", nome: "Obesidade", texto: "text-red-400", de: 30, ate: Infinity },
+    { largura: 14, cor: "bg-blue-500/60", nome: "Abaixo do peso", curto: "Abaixo", texto: "text-blue-400", marcador: "bg-blue-400", fundo: "bg-blue-500/10 border-blue-500/30", de: 0, ate: 18.5 },
+    { largura: 26, cor: "bg-emerald-500/70", nome: "Peso normal", curto: "Normal", texto: "text-emerald-400", marcador: "bg-emerald-400", fundo: "bg-emerald-500/10 border-emerald-500/30", de: 18.5, ate: 25 },
+    { largura: 20, cor: "bg-amber-400/60", nome: "Sobrepeso", curto: "Sobrepeso", texto: "text-amber-400", marcador: "bg-amber-400", fundo: "bg-amber-500/10 border-amber-500/30", de: 25, ate: 30 },
+    { largura: 40, cor: "bg-red-500/50", nome: "Obesidade", curto: "Obesidade", texto: "text-red-400", marcador: "bg-red-400", fundo: "bg-red-500/10 border-red-500/30", de: 30, ate: Infinity },
 ];
 
-const BarraIMC = ({ imc }) => {
+// Escala do gráfico: IMC 15 (esquerda) até 40 (direita). Faixas e números usam
+// a MESMA conta, então os rótulos ficam sempre alinhados com as cores.
+const IMC_MIN = 15;
+const IMC_MAX = 40;
+const posicaoIMC = (v) => Math.min(Math.max(((v - IMC_MIN) / (IMC_MAX - IMC_MIN)) * 100, 0), 100);
+const fmtBR = (n, casas = 1) => Number(n).toLocaleString("pt-BR", { minimumFractionDigits: casas, maximumFractionDigits: casas });
+
+const BarraIMC = ({ imc, altura }) => {
     const valor = Number(imc) || 0;
     const posicao = Math.min(Math.max(((valor - 15) / 25) * 100, 0), 100);
     const faixaAtual = valor > 0 ? FAIXAS_IMC.find(f => valor >= f.de && valor < f.ate) : null;
+    // Peso saudável para a altura do aluno (IMC 18,5 a 24,9), só se a altura existir
+    const alt = parseAltura(altura);
+    const pesoMin = alt > 0 ? 18.5 * alt * alt : 0;
+    const pesoMax = alt > 0 ? 24.9 * alt * alt : 0;
+    const marcas = [15, 18.5, 25, 30, 40];
     return (
         <div className="mt-3">
             {faixaAtual && (
-                <p className={`text-sm font-semibold mb-3 ${faixaAtual.texto}`}>
+                <p className={`inline-flex items-center gap-2 text-sm font-semibold mb-3 px-3 py-1.5 rounded-full border ${faixaAtual.fundo} ${faixaAtual.texto}`}>
+                    <span className={`w-2 h-2 rounded-full ${faixaAtual.marcador}`} />
                     Você está em: {faixaAtual.nome}
                 </p>
             )}
-            <div className="relative h-2 flex gap-0.5">
-                {FAIXAS_IMC.map((f, i) => (
+
+            <div className={`relative ${valor > 0 ? "pt-9" : "pt-1"}`}>
+                {/* Balão com o valor, sempre dentro do card mesmo nas pontas */}
+                {valor > 0 && faixaAtual && (
                     <div
-                        key={i}
-                        className={`${f.cor} h-full first:rounded-l-full last:rounded-r-full ${faixaAtual && faixaAtual.nome !== f.nome ? "opacity-40" : ""}`}
-                        style={{ width: `${f.largura}%` }}
+                        className="absolute top-0 -translate-x-1/2 transition-all duration-700"
+                        style={{ left: `clamp(1.5rem, ${posicao}%, calc(100% - 1.5rem))` }}
+                    >
+                        <span className={`block text-xs font-bold tabular-nums text-neutral-950 px-2 py-0.5 rounded-md shadow-lg ${faixaAtual.marcador}`}>
+                            {fmtBR(valor)}
+                        </span>
+                    </div>
+                )}
+
+                {/* Barra com as faixas proporcionais */}
+                <div className="relative h-3">
+                    {FAIXAS_IMC.map((f, i) => {
+                        const ini = posicaoIMC(Math.max(f.de, IMC_MIN));
+                        const fim = posicaoIMC(Math.min(f.ate, IMC_MAX));
+                        const ativa = !faixaAtual || faixaAtual.nome === f.nome;
+                        return (
+                            <div
+                                key={i}
+                                className={`absolute inset-y-0 ${f.cor} ${i === 0 ? "rounded-l-full" : ""} ${i === FAIXAS_IMC.length - 1 ? "rounded-r-full" : ""} ${ativa ? "" : "opacity-35"} transition-opacity duration-500`}
+                                style={{ left: `calc(${ini}% + ${i === 0 ? 0 : 1.5}px)`, width: `calc(${fim - ini}% - ${i === 0 || i === FAIXAS_IMC.length - 1 ? 1.5 : 3}px)` }}
+                            />
+                        );
+                    })}
+                    {/* Faixa saudável (18,5 a 24,9) contornada */}
+                    <div
+                        className="absolute -inset-y-1 rounded-md border border-dashed border-emerald-300/50 pointer-events-none"
+                        style={{ left: `${posicaoIMC(18.5)}%`, width: `${posicaoIMC(25) - posicaoIMC(18.5)}%` }}
                     />
-                ))}
-                {valor > 0 && (
-                    <span
-                        className="absolute -top-1 w-0.5 h-4 bg-neutral-50 rounded-full shadow-[0_0_8px_rgba(255,255,255,0.8)] transition-all duration-700"
-                        style={{ left: `${posicao}%` }}
-                    />
+                    {valor > 0 && (
+                        <>
+                            {/* Ponteiro do balão até a barra */}
+                            <span
+                                className="absolute -top-3 w-px h-3 bg-neutral-50/70 -translate-x-1/2 transition-all duration-700"
+                                style={{ left: `${posicao}%` }}
+                            />
+                            <span
+                                className={`absolute top-1/2 w-4 h-4 -translate-x-1/2 -translate-y-1/2 rounded-full border-[3px] border-neutral-900 ring-2 ring-neutral-50 shadow-[0_0_10px_rgba(255,255,255,0.5)] transition-all duration-700 ${faixaAtual ? faixaAtual.marcador : "bg-neutral-50"}`}
+                                style={{ left: `${posicao}%` }}
+                            />
+                        </>
+                    )}
+                </div>
+
+                {/* Números da escala, cada um exatamente no limite da faixa */}
+                <div className="relative h-4 mt-2 text-[10px] text-neutral-500 tabular-nums">
+                    {marcas.map((m, i) => (
+                        <span
+                            key={m}
+                            className={`absolute top-0 ${i === 0 ? "" : i === marcas.length - 1 ? "-translate-x-full" : "-translate-x-1/2"}`}
+                            style={{ left: `${posicaoIMC(m)}%` }}
+                        >
+                            {fmtBR(m, m % 1 ? 1 : 0)}
+                        </span>
+                    ))}
+                </div>
+
+                {/* Nome de cada faixa, centralizado na sua cor */}
+                <div className="relative h-4 mt-1 text-[11px] font-medium">
+                    {FAIXAS_IMC.map((f, i) => {
+                        const ini = posicaoIMC(Math.max(f.de, IMC_MIN));
+                        const fim = posicaoIMC(Math.min(f.ate, IMC_MAX));
+                        const ativa = faixaAtual && faixaAtual.nome === f.nome;
+                        return (
+                            <span
+                                key={i}
+                                className={`absolute top-0 -translate-x-1/2 whitespace-nowrap ${ativa ? `${f.texto} font-semibold` : "text-neutral-400"}`}
+                                style={{ left: `${(ini + fim) / 2}%` }}
+                                title={f.nome}
+                            >
+                                {f.curto}
+                            </span>
+                        );
+                    })}
+                </div>
+            </div>
+
+            <div className="mt-4 grid grid-cols-1 sm:grid-cols-2 gap-2">
+                <div className="flex items-center gap-2 rounded-xl bg-neutral-800/60 border border-white/5 px-3 py-2.5">
+                    <span className="w-3 h-3 shrink-0 rounded-sm border border-dashed border-emerald-300/70" />
+                    <p className="text-xs text-neutral-400">Faixa de referência: <span className="font-semibold text-neutral-200">18,5 a 24,9</span></p>
+                </div>
+                {pesoMax > 0 && (
+                    <div className="flex items-center gap-2 rounded-xl bg-neutral-800/60 border border-white/5 px-3 py-2.5">
+                        <Scale size={14} className="shrink-0 text-emerald-400" />
+                        <p className="text-xs text-neutral-400">Peso saudável p/ sua altura: <span className="font-semibold text-neutral-200 tabular-nums">{fmtBR(pesoMin)} a {fmtBR(pesoMax)} kg</span></p>
+                    </div>
                 )}
             </div>
-            <div className="flex mt-2 gap-0.5 text-[10px] font-medium text-neutral-400">
-                {FAIXAS_IMC.map((f, i) => (
-                    <span key={i} className="text-center leading-tight" style={{ width: `${f.largura}%` }}>
-                        {f.nome}
-                    </span>
-                ))}
-            </div>
-            <div className="flex justify-between mt-1 text-[10px] text-neutral-500 tabular-nums">
-                <span>15</span><span>18,5</span><span>25</span><span>30</span><span>40</span>
-            </div>
-            <p className="text-xs text-neutral-400 mt-3">Faixa de referência: 18,5 a 24,9</p>
         </div>
     );
 };
@@ -2159,7 +2239,7 @@ function App() {
                                     <span className="text-xs font-semibold uppercase tracking-wide text-neutral-400">IMC</span>
                                     <span className="text-lg font-bold text-neutral-50 tabular-nums">{perfil.imc}</span>
                                 </div>
-                                <BarraIMC imc={perfil.imc} />
+                                <BarraIMC imc={perfil.imc} altura={perfil.altura} />
                             </div>
                         </Reativo>
 
