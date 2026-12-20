@@ -1,4 +1,4 @@
-import { MessageCircle, Dumbbell, Flame, Scale, Ruler, Target, Sparkles, LogOut, ShoppingBasket, ChevronRight, ClipboardList, Droplets, Play, Pause, Check, Timer, Bell, X, Utensils } from 'lucide-react';
+import { MessageCircle, Dumbbell, Moon, CalendarDays, ListChecks, Flame, Scale, Ruler, Target, Sparkles, LogOut, ShoppingBasket, ChevronRight, ClipboardList, Droplets, Play, Pause, Check, Timer, Bell, X, Utensils } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, createElement } from "react";
 import HomeUsuario from './services/HomeUsuario';
 import HomePersonal from './services/HomePersonal';
@@ -1963,23 +1963,100 @@ function App() {
                         const rotulo = plano.length === 0 ? "Seu treino" : qtdHoje > 0 ? `Treino de hoje · ${hoje}` : `Hoje é descanso · ${hoje}`;
                         const titulo = plano.length === 0 ? "Monte seu treino com a IA" : qtdHoje > 0 ? (rotinaHoje?.foco || "Treino do dia") : (proximo ? `Próximo: ${proximo.quando}` : "Recupere-se bem");
                         const subtitulo = plano.length === 0 ? "Treino com IA e fichas ABC" : qtdHoje > 0 ? `${qtdHoje} exercícios · toque para começar` : (proximo ? `${proximo.foco || "Treino"} · ${proximo.qtd} exercícios` : "Nenhum treino marcado nos próximos dias");
+                        // ✅ Visual novo: chips com os primeiros exercícios e rodapé com a ação.
+                        // O texto resumido (listaExercicios) continua disponível no title do botão.
+                        const exerciciosDoCard = qtdHoje > 0 ? (rotinaHoje?.exercicios || []) : (proximo ? proximo.exs : []);
+                        const nomesChips = exerciciosDoCard.map(e => e?.nome).filter(Boolean);
+                        const chipsExercicios = (claro) => nomesChips.length > 0 && (
+                            <div className="flex flex-wrap gap-1.5 mt-3">
+                                {nomesChips.slice(0, 3).map((nome, i) => (
+                                    <span key={i} className={`max-w-full truncate text-xs font-semibold px-2.5 py-1 rounded-lg ${claro ? "bg-neutral-950/15 text-neutral-950" : "bg-neutral-800 text-neutral-300 border border-white/5"}`}>{nome}</span>
+                                ))}
+                                {nomesChips.length > 3 && (
+                                    <span className={`text-xs font-bold px-2.5 py-1 rounded-lg tabular-nums ${claro ? "bg-neutral-950/25 text-neutral-950" : "bg-emerald-500/10 text-emerald-300 border border-emerald-500/20"}`}>+{nomesChips.length - 3}</span>
+                                )}
+                            </div>
+                        );
+                        const emDescanso = plano.length > 0 && qtdHoje === 0;
+
+                        // DIA DE DESCANSO: hoje fica discreto em cima e o próximo treino ganha destaque
+                        if (emDescanso) {
+                            return (
+                                <Reativo
+                                    as="button"
+                                    type="button"
+                                    style={{ '--i': 1 }}
+                                    onClick={abrirTreino}
+                                    title={listaExercicios || undefined}
+                                    className="entrada group w-full text-left overflow-hidden bg-neutral-900 border border-emerald-500/25 hover:border-emerald-500/50 p-4 sm:p-5 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.12)] active:scale-[0.98]"
+                                >
+                                    <div className="absolute -top-20 -right-16 w-56 h-56 bg-emerald-500/15 rounded-full blur-3xl pointer-events-none"></div>
+
+                                    {/* Hoje */}
+                                    <div className="relative flex items-center gap-3">
+                                        <div className="flex items-center gap-2.5 min-w-0">
+                                            <span className="shrink-0 w-8 h-8 rounded-xl bg-neutral-800 border border-white/5 flex items-center justify-center text-emerald-300">
+                                                <Moon size={16} />
+                                            </span>
+                                            <div className="min-w-0">
+                                                <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400 truncate">{rotulo}</p>
+                                                <p className="text-xs text-neutral-500 truncate">{proximo ? "Dia de recuperação muscular" : subtitulo}</p>
+                                            </div>
+                                        </div>
+                                    </div>
+
+                                    {proximo ? (
+                                        /* Próximo treino */
+                                        <div className="relative mt-4 rounded-2xl bg-gradient-to-br from-emerald-500 to-emerald-600 text-neutral-950 p-4 shadow-[0_8px_24px_rgba(16,185,129,0.25)]">
+                                            <div className="flex items-start justify-between gap-3">
+                                                <div className="min-w-0">
+                                                    <p className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wide opacity-75">
+                                                        <CalendarDays size={14} className="shrink-0" />
+                                                        <span className="truncate">{titulo}{proximo.quando === "amanhã" ? ` · ${proximo.nome}` : ""}</span>
+                                                    </p>
+                                                    <p className="text-2xl font-bold tracking-tight leading-tight truncate mt-1">{proximo.foco || "Treino"}</p>
+                                                </div>
+                                                <div className="shrink-0 w-12 h-12 rounded-xl bg-neutral-950/15 flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+                                                    <Dumbbell size={24} />
+                                                </div>
+                                            </div>
+                                            {chipsExercicios(true)}
+                                            <div className="mt-4 pt-3 border-t border-neutral-950/15 flex items-center justify-between gap-3 text-sm font-semibold">
+                                                <span className="flex items-center gap-1.5 tabular-nums"><ListChecks size={16} /> {proximo.qtd} exercícios</span>
+                                                <span className="flex items-center gap-0.5">Ver treino <ChevronRight size={16} className="transition-transform duration-300 group-hover:translate-x-0.5" /></span>
+                                            </div>
+                                        </div>
+                                    ) : (
+                                        <div className="relative mt-4 rounded-2xl bg-neutral-800/60 border border-white/5 p-4 flex items-center justify-between gap-3">
+                                            <p className="text-lg font-bold text-neutral-50 truncate">{titulo}</p>
+                                            <ChevronRight size={18} className="shrink-0 text-neutral-400" />
+                                        </div>
+                                    )}
+                                </Reativo>
+                            );
+                        }
+
+                        // TREINO DE HOJE ou AINDA SEM TREINO: card verde de ação
                         return (
                             <Reativo
                                 as="button"
                                 type="button"
                                 style={{ '--i': 1 }}
                                 onClick={abrirTreino}
-                                className="entrada group w-full text-left overflow-hidden bg-gradient-to-br from-emerald-500 to-emerald-600 text-neutral-950 p-5 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.25)] flex items-center justify-between gap-4 active:scale-[0.98]"
+                                title={listaExercicios || undefined}
+                                className="entrada group w-full text-left overflow-hidden bg-gradient-to-br from-emerald-500 to-emerald-600 text-neutral-950 p-5 rounded-3xl shadow-[0_10px_30px_rgba(16,185,129,0.25)] active:scale-[0.98]"
                             >
-                                <div className="min-w-0">
-                                    <p className="text-xs font-semibold uppercase tracking-wide opacity-70 mb-1">{rotulo}</p>
-                                    <p className="text-2xl font-bold tracking-tight leading-tight truncate">{titulo}</p>
-                                    <p className="text-sm font-medium opacity-80 mt-1">{subtitulo}</p>
-                                    {listaExercicios && <p className="text-xs font-semibold opacity-70 mt-2 line-clamp-2">{listaExercicios}</p>}
+                                <div className="flex items-start justify-between gap-4">
+                                    <div className="min-w-0">
+                                        <p className="text-xs font-semibold uppercase tracking-wide opacity-70 mb-1">{rotulo}</p>
+                                        <p className="text-2xl font-bold tracking-tight leading-tight truncate">{titulo}</p>
+                                        <p className="text-sm font-medium opacity-80 mt-1">{subtitulo}</p>
+                                    </div>
+                                    <div className="shrink-0 w-14 h-14 rounded-2xl bg-neutral-950/15 flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
+                                        <Dumbbell size={28} />
+                                    </div>
                                 </div>
-                                <div className="shrink-0 w-14 h-14 rounded-2xl bg-neutral-950/15 flex items-center justify-center transition-transform duration-300 group-hover:scale-110">
-                                    <Dumbbell size={28} />
-                                </div>
+                                {chipsExercicios(true)}
                             </Reativo>
                         );
                     })()}
