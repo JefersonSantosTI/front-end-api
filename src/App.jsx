@@ -1,4 +1,4 @@
-import { MessageCircle, Dumbbell, Moon, CalendarDays, ListChecks, Flame, Scale, Ruler, Target, Sparkles, LogOut, ShoppingBasket, ChevronRight, ClipboardList, Droplets, Play, Pause, Check, Timer, Bell, X, Utensils } from 'lucide-react';
+import { MessageCircle, Dumbbell, House, Moon, CalendarDays, ListChecks, Flame, Scale, Ruler, Target, Sparkles, LogOut, ShoppingBasket, ChevronRight, ClipboardList, Droplets, Play, Pause, Check, Timer, Bell, X, Utensils } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, createElement } from "react";
 import HomeUsuario from './services/HomeUsuario';
 import HomePersonal from './services/HomePersonal';
@@ -110,6 +110,14 @@ const EstilosPremium = () => (
             outline: 2px solid rgba(var(--glow), .8);
             outline-offset: 3px;
         }
+
+        /* --- Cartão padrão do app: mesma superfície e profundidade sutil --- */
+        .cartao-app {
+            background-color: #15161b;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, .04), 0 12px 32px -16px rgba(0, 0, 0, .75);
+        }
+        /* Sem o "flash" cinza do toque no iPhone; o retorno visual vem do active:scale */
+        .reativo, nav button { -webkit-tap-highlight-color: transparent; }
 
         @media (prefers-reduced-motion: reduce) {
             .entrada, .entrada-card, .entrada-passo { animation: none; }
@@ -385,6 +393,12 @@ const previaLembretes = (meta, { horaInicio, horaFim, intervaloHoras }) => {
     return { avisos, ml, lista };
 };
 const litros = (ml) => (ml / 1000).toFixed(1).replace(".", ",");
+
+// 👋 Saudação do topo conforme a hora do aparelho
+const saudacaoDoHorario = () => {
+    const h = new Date().getHours();
+    return h < 5 ? "Boa noite" : h < 12 ? "Bom dia" : h < 18 ? "Boa tarde" : "Boa noite";
+};
 
 
 
@@ -1969,19 +1983,20 @@ function App() {
 
 
             {abaAtiva === "home" && (
-                <div className="flex-1 overflow-y-auto px-4 pt-4 pb-10 md:p-6 flex flex-col items-center custom-scrollbar">
-                    {/* CABEÇALHO */}
-                    <header style={{ '--i': 0 }} className="entrada w-full max-w-2xl flex justify-between items-center gap-3 pb-5">
+                <div className="flex-1 overflow-y-auto px-4 pt-4 pb-6 md:p-6 flex flex-col items-center custom-scrollbar">
+                    {/* CABEÇALHO: saudação + plano + sair (mesmas ações de antes) */}
+                    <header style={{ '--i': 0 }} className="entrada w-full max-w-2xl flex justify-between items-center gap-3 pb-4">
                         <div className="flex items-center gap-3 min-w-0">
                             <div className="relative shrink-0">
-                                <img src="/logo192.png" alt="Ícone Treino Fit" className="w-12 h-12 rounded-2xl border border-white/5 object-cover" />
-                                {isVip && <div className="absolute -bottom-1 -right-1 bg-emerald-500 w-4 h-4 rounded-full border-2 border-neutral-950"></div>}
+                                <img src="/logo192.png" alt="Ícone Treino Fit" className="w-11 h-11 rounded-2xl border border-white/10 object-cover shadow-[0_4px_14px_rgba(0,0,0,0.4)]" />
+                                {isVip && <div className="absolute -bottom-1 -right-1 bg-emerald-500 w-4 h-4 rounded-full border-2 border-[#07080b]"></div>}
                             </div>
                             <div className="min-w-0">
-                                <h2 className="text-xl font-bold text-neutral-50 tracking-tight truncate">{perfil.nome}</h2>
-                                <div className="flex items-center gap-2 mt-0.5">
-                                    <span className={`w-2 h-2 rounded-full ${isVip ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`}></span>
-                                    <p className="text-xs font-medium text-neutral-400 uppercase tracking-wide truncate">
+                                <p className="text-sm text-neutral-400 leading-tight">{saudacaoDoHorario()},</p>
+                                <h2 className="text-xl font-bold text-neutral-50 tracking-tight truncate leading-tight">{perfil.nome}</h2>
+                                <div className="flex items-center gap-1.5 mt-1">
+                                    <span className={`w-1.5 h-1.5 rounded-full ${isVip ? 'bg-emerald-500 animate-pulse' : 'bg-amber-400'}`}></span>
+                                    <p className="text-xs font-medium text-neutral-500 truncate">
                                         Conta {isVip ? <span className="text-emerald-400">Premium Elite</span> : 'Free Tier'}
                                     </p>
                                 </div>
@@ -1993,9 +2008,9 @@ function App() {
                                 glow={isVip ? "emerald" : "amber"}
                                 type="button"
                                 onClick={() => !isVip && setBloqueado(true)}
-                                className={`h-12 px-4 rounded-xl text-xs font-semibold uppercase tracking-wide active:scale-95 ${isVip ? 'border border-emerald-500/30 text-emerald-400 bg-emerald-500/10' : 'border border-amber-400/40 text-amber-400 bg-amber-400/10 hover:bg-amber-400/20'}`}
+                                className={`h-11 px-3.5 rounded-full text-xs font-semibold active:scale-95 flex items-center gap-1.5 ${isVip ? 'border border-emerald-500/30 text-emerald-400 bg-emerald-500/10' : 'border border-amber-400/40 text-amber-400 bg-amber-400/10 hover:bg-amber-400/20'}`}
                             >
-                                {isVip ? "✓ VIP Ativado" : "⭐ Fazer Upgrade"}
+                                {isVip ? <>✓ VIP<span className="hidden sm:inline"> Ativado</span></> : <>⭐<span className="hidden min-[380px]:inline"> Fazer</span> Upgrade</>}
                             </Reativo>
                             <Reativo
                                 as="button"
@@ -2004,12 +2019,42 @@ function App() {
                                 onClick={handleSair}
                                 title="Desconectar Dispositivo"
                                 aria-label="Desconectar Dispositivo"
-                                className="h-12 w-12 flex items-center justify-center rounded-xl border border-white/5 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/30 active:scale-95"
+                                className="h-11 w-11 flex items-center justify-center rounded-full border border-white/5 bg-neutral-900 text-neutral-400 hover:text-red-400 hover:border-red-500/30 active:scale-95"
                             >
                                 <LogOut size={18} />
                             </Reativo>
                         </div>
                     </header>
+
+                    {/* SUA SEMANA: tira com os 7 dias, bolinha onde tem treino e hoje em destaque */}
+                    {(() => {
+                        const plano = Array.isArray(treinoIAPescado) ? treinoIAPescado : [];
+                        const ordem = [1, 2, 3, 4, 5, 6, 0]; // segunda a domingo
+                        const nomes = ['Domingo', 'Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado'];
+                        const idxHoje = new Date().getDay();
+                        const temTreino = (i) => plano.some(t => String(t.dia || "").toLowerCase().includes(nomes[i].toLowerCase()) && t.exercicios?.length);
+                        const total = ordem.filter(temTreino).length;
+                        return (
+                            <section style={{ '--i': 1 }} aria-label="Sua semana" className="entrada w-full max-w-2xl mb-4">
+                                <div className="flex items-center justify-between mb-2 px-1">
+                                    <p className="text-sm font-semibold text-neutral-200">Sua semana</p>
+                                    <p className="text-xs text-neutral-500 tabular-nums">{total > 0 ? `${total} ${total === 1 ? "dia" : "dias"} de treino` : "Sem treino montado"}</p>
+                                </div>
+                                <div className="grid grid-cols-7 gap-1.5">
+                                    {ordem.map(i => {
+                                        const hoje = i === idxHoje;
+                                        const treina = temTreino(i);
+                                        return (
+                                            <div key={i} className={`h-14 rounded-2xl flex flex-col items-center justify-center gap-1 border transition-colors ${hoje ? 'bg-emerald-500 border-emerald-400 text-neutral-950 shadow-[0_6px_18px_rgba(16,185,129,0.3)]' : 'bg-neutral-900 border-white/5 text-neutral-400'}`}>
+                                                <span className={`text-[11px] font-semibold ${hoje ? '' : 'text-neutral-400'}`}>{nomes[i].slice(0, 3)}</span>
+                                                <span className={`w-1.5 h-1.5 rounded-full ${treina ? (hoje ? 'bg-neutral-950' : 'bg-emerald-400') : (hoje ? 'bg-neutral-950/25' : 'bg-neutral-700')}`}></span>
+                                            </div>
+                                        );
+                                    })}
+                                </div>
+                            </section>
+                        );
+                    })()}
 
                     <main className="w-full max-w-2xl flex flex-col gap-4">
 
@@ -2142,34 +2187,38 @@ function App() {
                     })()}
 
                     {/* RADAR DA IA (compacto) */}
-                    <Reativo style={{ '--i': 2 }} className="entrada bg-neutral-900 border border-emerald-500/20 hover:border-emerald-500/40 p-5 rounded-3xl overflow-hidden">
-                        <div className="absolute -top-16 -right-16 w-40 h-40 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                    <Reativo style={{ '--i': 2 }} className="entrada cartao-app border border-emerald-500/20 hover:border-emerald-500/40 p-5 rounded-3xl overflow-hidden">
+                        <div className="absolute -top-16 -right-16 w-44 h-44 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
                         {(() => {
                             const foco = FOCO_POR_META[(perfil.meta || "").toLowerCase()] || FOCO_POR_META.emagrecimento;
                             return (
                                 <>
-                                    <div className="relative flex items-center gap-3 mb-3">
-                                        <div className="relative w-10 h-10 shrink-0 rounded-xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                                    <div className="relative flex items-center gap-3 mb-4">
+                                        <div className="relative w-10 h-10 shrink-0 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
                                             <Sparkles size={20} />
                                             <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                                                <span className="animate-ping absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-70"></span>
+                                                <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-70"></span>
                                                 <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border-2 border-neutral-900"></span>
                                             </span>
                                         </div>
-                                        <div className="min-w-0">
-                                            <p className="text-emerald-400 text-xs font-semibold uppercase tracking-wide">Radar da Inteligência Artificial</p>
-                                            <p className="text-xs text-neutral-400 truncate">Personalizado para {perfil.meta || 'Emagrecimento'}</p>
+                                        <div className="min-w-0 flex-1">
+                                            <p className="text-base font-semibold text-neutral-50 leading-tight">Radar da Inteligência Artificial</p>
+                                            <p className="text-xs text-neutral-400 truncate mt-0.5">Personalizado para {perfil.meta || 'Emagrecimento'}</p>
                                         </div>
+                                        <span className="shrink-0 text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded-full">Hoje</span>
                                     </div>
 
-                                    <p className="relative text-base font-semibold text-neutral-50 mb-1">Foco de hoje: <span className="text-emerald-400">{foco.destaque}</span></p>
-                                    <p className="relative text-sm text-neutral-400 mb-3">Dica: {foco.extra}.</p>
+                                    <div className="relative rounded-2xl bg-neutral-950/40 border border-white/5 p-4 mb-3">
+                                        <p className="text-xs font-medium text-neutral-400 mb-1">Foco de hoje</p>
+                                        <p className="text-lg font-semibold text-emerald-400 leading-snug">{foco.destaque}</p>
+                                        <p className="text-sm text-neutral-300 mt-2 leading-relaxed"><span className="text-neutral-500">Dica:</span> {foco.extra}.</p>
+                                    </div>
 
                                     <details className="relative mb-3 group/analise">
-                                        <summary className="cursor-pointer text-xs font-semibold uppercase tracking-wide text-neutral-400 hover:text-neutral-50 list-none flex items-center gap-1">
-                                            <ChevronRight size={14} className="transition-transform group-open/analise:rotate-90" /> Ver análise completa
+                                        <summary className="cursor-pointer min-h-11 text-sm font-medium text-neutral-400 hover:text-neutral-50 list-none flex items-center gap-1.5 transition-colors">
+                                            <ChevronRight size={16} className="transition-transform group-open/analise:rotate-90" /> Ver análise completa
                                         </summary>
-                                        <div className="mt-3">
+                                        <div className="mt-2">
                                             <TextoRadar perfil={perfil} />
                                         </div>
                                     </details>
@@ -2178,11 +2227,13 @@ function App() {
                                         as="button"
                                         type="button"
                                         onClick={() => { setPerguntaInicialChat(""); setAbaAtiva("chat"); }}
-                                        className="relative w-full h-12 bg-neutral-800 hover:bg-neutral-700 border border-white/5 rounded-xl text-neutral-50 text-sm font-semibold flex items-center justify-center gap-2 active:scale-95"
+                                        className="relative w-full h-12 bg-neutral-800/80 hover:bg-neutral-700 border border-white/5 rounded-2xl text-neutral-50 text-sm font-semibold flex items-center justify-between px-4 active:scale-[0.98]"
                                     >
-                                        <MessageCircle size={18} className="text-emerald-400" />
-                                        Chat & Consultoria
-                                        <ChevronRight size={16} className="text-neutral-400" />
+                                        <span className="flex items-center gap-2.5">
+                                            <MessageCircle size={18} className="text-emerald-400" />
+                                            Chat & Consultoria
+                                        </span>
+                                        <ChevronRight size={18} className="text-neutral-400" />
                                     </Reativo>
                                 </>
                             );
@@ -2190,53 +2241,52 @@ function App() {
                     </Reativo>
 
                         {/* PAINEL BIOMÉTRICO E CALÓRICO UNIFICADO */}
-                        <Reativo style={{ '--i': 3 }} className="entrada bg-neutral-900 border border-white/5 p-5 rounded-3xl overflow-hidden">
-                            <p className="text-neutral-400 text-xs font-semibold uppercase tracking-wide mb-4">Painel Biométrico</p>
-                            <div className="grid grid-cols-2 gap-3">
-                                <div className="bg-neutral-800/60 border border-white/5 rounded-2xl p-4">
-                                    <div className="flex items-center gap-2 text-neutral-400 mb-2">
-                                        <Flame size={16} className="text-emerald-400" />
-                                        <span className="text-xs font-semibold uppercase tracking-wide">Queima Metabólica</span>
-                                    </div>
-                                    <div className="flex items-baseline gap-1">
-                                        <span className="text-3xl font-bold text-neutral-50 tabular-nums tracking-tight">{perfil.tmb}</span>
-                                    </div>
-                                    <span className="text-xs text-neutral-400">Kcal / Basal (TMB)</span>
+                        <Reativo style={{ '--i': 3 }} className="entrada cartao-app border border-white/5 p-5 rounded-3xl overflow-hidden">
+                            <div className="flex items-center gap-3 mb-4">
+                                <div className="w-10 h-10 shrink-0 rounded-2xl bg-neutral-800 border border-white/5 flex items-center justify-center text-neutral-300">
+                                    <Scale size={18} />
                                 </div>
-                                <div className="bg-emerald-500/10 border border-emerald-500/20 rounded-2xl p-4">
-                                    <div className="flex items-center gap-2 text-emerald-400 mb-2">
-                                        <Target size={16} />
-                                        <span className="text-xs font-semibold uppercase tracking-wide">Meta Alvo IA</span>
-                                    </div>
-                                    <div className="flex items-baseline gap-1">
-                                        <span className="text-3xl font-bold text-emerald-400 tabular-nums tracking-tight">{calcularMetaCalorica(perfil)}</span>
-                                    </div>
-                                    <span className="text-xs text-neutral-400">Kcal / Dia · {perfil.meta || 'Emagrecimento'}</span>
-                                </div>
-                                <div className="bg-neutral-800/60 border border-white/5 rounded-2xl p-4">
-                                    <div className="flex items-center gap-2 text-neutral-400 mb-2">
-                                        <Scale size={16} />
-                                        <span className="text-xs font-semibold uppercase tracking-wide">Peso</span>
-                                    </div>
-                                    <div className="flex items-baseline gap-1">
-                                        <span className="text-2xl font-bold text-neutral-50 tabular-nums">{perfil.peso}</span>
-                                        <span className="text-sm text-neutral-400 font-medium">kg</span>
-                                    </div>
-                                </div>
-                                <div className="bg-neutral-800/60 border border-white/5 rounded-2xl p-4">
-                                    <div className="flex items-center gap-2 text-neutral-400 mb-2">
-                                        <Ruler size={16} />
-                                        <span className="text-xs font-semibold uppercase tracking-wide">Altura</span>
-                                    </div>
-                                    <div className="flex items-baseline gap-1">
-                                        <span className="text-2xl font-bold text-neutral-50 tabular-nums">{perfil.altura}</span>
-                                        <span className="text-sm text-neutral-400 font-medium">m</span>
-                                    </div>
+                                <div className="min-w-0">
+                                    <p className="text-base font-semibold text-neutral-50 leading-tight">Painel Biométrico</p>
+                                    <p className="text-xs text-neutral-400 mt-0.5">Calorias, medidas e IMC</p>
                                 </div>
                             </div>
+
+                            {/* Calorias: basal x meta, lado a lado num só bloco */}
+                            <div className="grid grid-cols-2 rounded-2xl border border-white/5 bg-neutral-950/40 overflow-hidden">
+                                <div className="p-4">
+                                    <div className="flex items-center gap-1.5 text-neutral-400 mb-1.5">
+                                        <Flame size={14} className="text-orange-400" />
+                                        <span className="text-xs font-medium">Queima Metabólica</span>
+                                    </div>
+                                    <span className="block text-3xl font-bold text-neutral-50 tabular-nums tracking-tight">{perfil.tmb}</span>
+                                    <span className="text-xs text-neutral-500">Kcal / Basal (TMB)</span>
+                                </div>
+                                <div className="p-4 border-l border-white/5 bg-emerald-500/[0.07]">
+                                    <div className="flex items-center gap-1.5 text-emerald-400 mb-1.5">
+                                        <Target size={14} />
+                                        <span className="text-xs font-medium">Meta Alvo IA</span>
+                                    </div>
+                                    <span className="block text-3xl font-bold text-emerald-400 tabular-nums tracking-tight">{calcularMetaCalorica(perfil)}</span>
+                                    <span className="text-xs text-neutral-500">Kcal / Dia · {perfil.meta || 'Emagrecimento'}</span>
+                                </div>
+                            </div>
+
+                            {/* Medidas em pílulas compactas */}
+                            <div className="grid grid-cols-2 gap-2 mt-2">
+                                <div className="flex items-center justify-between rounded-2xl bg-neutral-800/50 border border-white/5 px-4 h-12">
+                                    <span className="flex items-center gap-2 text-xs font-medium text-neutral-400"><Scale size={14} /> Peso</span>
+                                    <span className="text-base font-bold text-neutral-50 tabular-nums">{perfil.peso} <span className="text-xs text-neutral-400 font-medium">kg</span></span>
+                                </div>
+                                <div className="flex items-center justify-between rounded-2xl bg-neutral-800/50 border border-white/5 px-4 h-12">
+                                    <span className="flex items-center gap-2 text-xs font-medium text-neutral-400"><Ruler size={14} /> Altura</span>
+                                    <span className="text-base font-bold text-neutral-50 tabular-nums">{perfil.altura} <span className="text-xs text-neutral-400 font-medium">m</span></span>
+                                </div>
+                            </div>
+
                             <div className="mt-4 pt-4 border-t border-white/5">
                                 <div className="flex items-center justify-between">
-                                    <span className="text-xs font-semibold uppercase tracking-wide text-neutral-400">IMC</span>
+                                    <span className="text-sm font-semibold text-neutral-200">IMC</span>
                                     <span className="text-lg font-bold text-neutral-50 tabular-nums">{perfil.imc}</span>
                                 </div>
                                 <BarraIMC imc={perfil.imc} altura={perfil.altura} />
@@ -2244,25 +2294,30 @@ function App() {
                         </Reativo>
 
                         {/* BANNER MERCADO SAUDÁVEL */}
-                        <Reativo style={{ '--i': 4 }} className="entrada bg-gradient-to-r from-emerald-900/40 to-neutral-900 border border-emerald-500/20 hover:border-emerald-500/40 p-5 rounded-3xl flex flex-col sm:flex-row items-center justify-between gap-4 overflow-hidden group">
-                            <div className="absolute -right-4 -bottom-8 opacity-10 text-emerald-400 transition-transform duration-700 ease-out group-hover:scale-110 group-hover:-rotate-6 pointer-events-none">
+                        <Reativo style={{ '--i': 4 }} className="entrada cartao-app bg-gradient-to-br from-emerald-900/30 to-neutral-900 border border-emerald-500/20 hover:border-emerald-500/40 p-4 rounded-3xl overflow-hidden group">
+                            <div className="absolute -right-6 -bottom-10 opacity-[0.07] text-emerald-400 transition-transform duration-700 ease-out group-hover:scale-110 group-hover:-rotate-6 pointer-events-none">
                                 <ShoppingBasket size={140} />
                             </div>
-                            <div className="z-10 text-center sm:text-left flex-1">
-                                <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400 mb-1 flex items-center justify-center sm:justify-start gap-2">
-                                    Parceiro Oficial
-                                </p>
-                                <h3 className="text-lg font-bold text-neutral-50 mb-1">HortiLife Delivery</h3>
-                                <p className="text-sm text-neutral-400 leading-relaxed max-w-sm">A IA montou sua dieta? Peça os ingredientes exatos agora mesmo e receba sem sair do foco.</p>
+                            <div className="relative flex items-start gap-3">
+                                <div className="w-12 h-12 shrink-0 rounded-2xl bg-emerald-500/15 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
+                                    <ShoppingBasket size={22} />
+                                </div>
+                                <div className="min-w-0 flex-1">
+                                    <p className="text-[11px] font-semibold uppercase tracking-wide text-emerald-400">
+                                        Parceiro Oficial
+                                    </p>
+                                    <h3 className="text-base font-bold text-neutral-50 leading-tight">HortiLife Delivery</h3>
+                                    <p className="text-sm text-neutral-400 leading-relaxed mt-1">A IA montou sua dieta? Peça os ingredientes exatos agora mesmo e receba sem sair do foco.</p>
+                                </div>
                             </div>
                             <Reativo
                                 as="a"
                                 href="https://hortilife-praticidade.kyte.site/pt-BR"
                                 target="_blank"
                                 rel="noopener noreferrer"
-                                className="z-10 whitespace-nowrap h-12 flex items-center justify-center bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-semibold px-8 rounded-xl text-sm uppercase tracking-wide shadow-[0_0_20px_rgba(16,185,129,0.25)] active:scale-95 text-center w-full sm:w-auto"
+                                className="relative mt-4 h-12 flex items-center justify-center gap-2 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-semibold px-6 rounded-2xl text-sm shadow-[0_6px_20px_rgba(16,185,129,0.25)] active:scale-[0.98] w-full"
                             >
-                                Fazer Pedido
+                                Fazer Pedido <ChevronRight size={16} />
                             </Reativo>
                         </Reativo>
 
@@ -2321,6 +2376,36 @@ function App() {
 
                     {modalidadeAberta && <ListaExercicios modalidade={modalidadeAberta} whatsapp={usuario} API_URL={API_URL} perfil={perfil} treinoIA={treinoIAPescado} aoFechar={() => { setModalidadeAberta(null); atualizarStatusVIP(); }} />}
                 </div>
+            )}
+
+            {/* 📱 BARRA DE NAVEGAÇÃO INFERIOR (atalhos para as abas que já existiam).
+                No chat ela some para não disputar espaço com o campo de digitar. */}
+            {abaAtiva !== "chat" && (
+                <nav aria-label="Navegação principal" className="shrink-0 z-20 border-t border-white/[0.06] bg-[#0b0c10]/95 backdrop-blur-xl pb-[env(safe-area-inset-bottom)]">
+                    <div className="w-full max-w-2xl mx-auto grid grid-cols-3 px-2">
+                        {[
+                            { id: "home", rotulo: "Início", Icone: House, ir: () => { setAbaAtiva("home"); atualizarStatusVIP(); } },
+                            { id: "treino", rotulo: "Treino", Icone: Dumbbell, ir: () => setAbaAtiva("treino") },
+                            { id: "chat", rotulo: "Consultoria", Icone: MessageCircle, ir: () => { setPerguntaInicialChat(""); setAbaAtiva("chat"); } },
+                        ].map(({ id, rotulo, Icone, ir }) => {
+                            const ativa = abaAtiva === id;
+                            return (
+                                <button
+                                    key={id}
+                                    type="button"
+                                    onClick={ir}
+                                    aria-current={ativa ? "page" : undefined}
+                                    className={`group h-16 flex flex-col items-center justify-center gap-1 transition-colors ${ativa ? "text-emerald-400" : "text-neutral-500 hover:text-neutral-200"}`}
+                                >
+                                    <span className={`h-8 w-14 rounded-full flex items-center justify-center transition-all duration-300 group-active:scale-90 ${ativa ? "bg-emerald-500/15" : "bg-transparent"}`}>
+                                        {createElement(Icone, { size: 20, strokeWidth: ativa ? 2.4 : 2 })}
+                                    </span>
+                                    <span className="text-[11px] font-semibold leading-none">{rotulo}</span>
+                                </button>
+                            );
+                        })}
+                    </div>
+                </nav>
             )}
 
             {bloqueado && (
