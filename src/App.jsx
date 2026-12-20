@@ -1,4 +1,4 @@
-import { MessageCircle, Dumbbell, Flame, Scale, Ruler, Target, Sparkles, LogOut, ShoppingBasket, ChevronRight } from 'lucide-react';
+import { MessageCircle, Dumbbell, Flame, Scale, Ruler, Target, Sparkles, LogOut, ShoppingBasket, ChevronRight, ClipboardList, Droplets, Play, Pause, Check, Timer, Bell, X, Utensils } from 'lucide-react';
 import { useState, useEffect, useCallback, useRef, createElement } from "react";
 import HomeUsuario from './services/HomeUsuario';
 import HomePersonal from './services/HomePersonal';
@@ -19,6 +19,31 @@ import OnboardingNotificacao from "./components/OnboardingNotificacao";
 // eslint-disable-next-line no-unused-vars
 import { abrirExercicioVisual } from "./components/visual";
 import { API_URL, VAPID_PUBLIC_KEY } from "./config";
+
+// =========================================================
+// ⏱️ FETCH COM TEMPO-LIMITE + NOVA TENTATIVA
+// O servidor gratuito "dorme" quando ninguém usa e leva até ~1 min para acordar.
+// Antes o fetch podia ficar pendurado para sempre na tela "Sincronizando".
+// Agora cada tentativa espera no máximo 30s e tenta 2x antes de desistir.
+// =========================================================
+const fetchComTempo = async (url, opcoes = {}, { tempoMs = 30000, tentativas = 2 } = {}) => {
+    let ultimoErro;
+    for (let t = 0; t < tentativas; t++) {
+        const controle = new AbortController();
+        const timer = setTimeout(() => controle.abort(), tempoMs);
+        try {
+            return await fetch(url, { ...opcoes, signal: controle.signal });
+        } catch (err) {
+            ultimoErro = err;
+        } finally {
+            clearTimeout(timer);
+        }
+    }
+    throw ultimoErro;
+};
+
+// ⚡ Perfil salvo no aparelho: abre a home na hora e atualiza em segundo plano
+const CHAVE_CACHE_PERFIL = "treino_fit_perfil_cache";
 
 const DIAS_SEMANA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 
@@ -285,6 +310,8 @@ function App() {
     const [aguaHoje, setAguaHoje] = useState(null); // { ml, meta, falta, metaBatida }
     const [usuario, setUsuario] = useState(() => localStorage.getItem("usuario_whatsapp"));
     const [etapa, setEtapa] = useState("verificando");
+    const [demoraSync, setDemoraSync] = useState(false); // ⏱️ mostra aviso "servidor acordando"
+    const [erroSync, setErroSync] = useState(false);     // ⏱️ mostra botão "Tentar de novo"
     const [abaAtiva, setAbaAtiva] = useState(() => localStorage.getItem("treino_fit_aba") || "home");
     const [perguntaInicialChat, setPerguntaInicialChat] = useState("");
     const [isVip, setIsVip] = useState(false);
@@ -507,8 +534,10 @@ function App() {
 
     const sincronizarComBanco = useCallback(async (whatsappId) => {
         if (!whatsappId || verificandoRef.current) return;
+        let abriuPeloCache = false; // ⚡ true = a home já abriu com o perfil salvo no aparelho
         try {
             verificandoRef.current = true;
+            setErroSync(false);
             const whatsLimpo = String(whatsappId).replace(/\D/g, "");
 
             // ✅ PROTEÇÃO: Se não tiver ID válido, barra o 404 e vai pra triagem.
@@ -517,24 +546,53 @@ function App() {
                 return;
             }
 
-            const response = await fetch(`${API_URL}/usuarios/${whatsLimpo}`);
+            // Mesmo preenchimento de antes, agora reaproveitado pelo cache e pelo servidor
+            const aplicarDadosDoPerfil = (dados) => {
+                const saude = calcularSaude(dados.peso, dados.altura, dados.idade);
+                setPerfil({
+                    nome: dados.nome || "Guerreiro(a)", peso: String(dados.peso), altura: String(dados.altura), idade: String(dados.idade || 25),
+                    meta: dados.meta || "Emagrecimento", genero: dados.genero || "Masculino", nivel: dados.nivel || "Intermediário",
+                    diasTreino: dados.diasTreino || "5", horarioTreino: dados.horarioTreino || "", restricoes: dados.restricoes || "", lesoes: dados.lesoes || "", ...saude, ...numerosDoServidor(dados)
+                });
+                setIsVip(dados.pago === true);
+                setTreinoIAPescado(dados.treinoIA || null);
+            };
+
+            // ⚡ 1) Abre NA HORA com o último perfil salvo neste aparelho (se for o mesmo WhatsApp)
+            try {
+                const cache = JSON.parse(localStorage.getItem(CHAVE_CACHE_PERFIL) || "null");
+                if (cache && cache.whats === whatsLimpo && cache.dados && cache.dados.peso) {
+                    aplicarDadosDoPerfil(cache.dados);
+                    setEtapa("home");
+                    abriuPeloCache = true;
+                }
+            } catch { /* cache corrompido: ignora e segue pelo servidor */ }
+
+            // 🌐 2) Confere no servidor (com tempo-limite) e atualiza o que mudou
+            const response = await fetchComTempo(`${API_URL}/usuarios/${whatsLimpo}`);
             if (response.ok) {
                 const dados = await response.json();
                 if (!dados.peso || dados.peso === 0) {
+                    localStorage.removeItem(CHAVE_CACHE_PERFIL);
                     setEtapa("onboarding");
                 } else {
-                    const saude = calcularSaude(dados.peso, dados.altura, dados.idade);
-                    setPerfil({
-                        nome: dados.nome || "Guerreiro(a)", peso: String(dados.peso), altura: String(dados.altura), idade: String(dados.idade || 25),
-                        meta: dados.meta || "Emagrecimento", genero: dados.genero || "Masculino", nivel: dados.nivel || "Intermediário",
-                        diasTreino: dados.diasTreino || "5", horarioTreino: dados.horarioTreino || "", restricoes: dados.restricoes || "", lesoes: dados.lesoes || "", ...saude, ...numerosDoServidor(dados)
-                    });
-                    setIsVip(dados.pago === true);
-                    setTreinoIAPescado(dados.treinoIA || null);
-                    setEtapa("home");
+                    aplicarDadosDoPerfil(dados);
+                    try {
+                        localStorage.setItem(CHAVE_CACHE_PERFIL, JSON.stringify({ whats: whatsLimpo, dados }));
+                    } catch { /* memória do navegador cheia: segue sem cache */ }
+                    // Se já abriu pelo cache, não tira o usuário da tela em que ele estiver agora
+                    setEtapa(atual => (atual === "verificando" ? "home" : atual));
                 }
-            } else { setEtapa("onboarding"); }
-        } catch { setEtapa("onboarding"); }
+            } else if (!abriuPeloCache || response.status === 404) {
+                setEtapa("onboarding");
+            }
+        } catch {
+            // ⏱️ Servidor demorou demais ou sem internet.
+            // Antes ia para o onboarding (como se fosse usuário novo). Agora:
+            // - se já abriu pelo cache, continua na home normalmente;
+            // - se não, mostra "Tentar de novo" na própria tela de carregamento.
+            if (!abriuPeloCache) setErroSync(true);
+        }
         finally { verificandoRef.current = false; }
     }, [API_URL, calcularSaude]);
 
@@ -587,6 +645,18 @@ function App() {
     // ✅ URL, nome e manifest acompanham a tela aberta (aluno/personal ficam em /pro)
     useEffect(() => {
         if (etapa !== "verificando") sincronizarUrlComEtapa(etapa);
+    }, [etapa]);
+
+    // ☕ "Acorda" o servidor assim que o app abre (landing/login), para que o login já o encontre acordado
+    useEffect(() => {
+        fetch(`${API_URL.replace(/\/api$/, "")}/`, { mode: "no-cors", cache: "no-store" }).catch(() => {});
+    }, []);
+
+    // ⏱️ Depois de 6s na tela "Sincronizando", explica que o servidor está acordando
+    useEffect(() => {
+        if (etapa !== "verificando") { setDemoraSync(false); setErroSync(false); return; }
+        const timer = setTimeout(() => setDemoraSync(true), 6000);
+        return () => clearTimeout(timer);
     }, [etapa]);
 
 
@@ -918,7 +988,7 @@ function App() {
             if (silencioso) setEtapa("triagem"); else alert(msg);
         };
         try {
-            const response = await fetch(`${API_URL}/aluno/login?whatsapp=${encodeURIComponent(termoBusca)}`);
+            const response = await fetchComTempo(`${API_URL}/aluno/login?whatsapp=${encodeURIComponent(termoBusca)}`);
             const dados = await response.json().catch(() => ({}));
             if (response.ok) {
                 if (dados.statusConta === "Off") return falhar("Acesso suspenso! Entre em contato com seu Personal Trainer.");
@@ -1384,6 +1454,28 @@ function App() {
             <div className="fixed inset-0 bg-[#0d0e12] flex flex-col items-center justify-center z-50">
                 <div className="w-16 h-16 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-6 shadow-md shadow-emerald-500/10"></div>
                 <div className="text-sm text-neutral-300 font-semibold uppercase tracking-widest animate-pulse">Sincronizando Seu Perfil...</div>
+                {demoraSync && !erroSync && (
+                    <p className="mt-4 px-6 max-w-xs text-center text-xs text-neutral-500">
+                        O servidor está acordando. Na primeira abertura depois de um tempo parado, isso pode levar até 1 minuto.
+                    </p>
+                )}
+                {erroSync && (
+                    <div className="mt-6 px-6 flex flex-col items-center gap-3 text-center">
+                        <p className="max-w-xs text-xs text-neutral-400">Não conseguimos falar com o servidor. Confira sua internet e tente de novo.</p>
+                        <button
+                            onClick={() => sincronizarComBanco(localStorage.getItem("usuario_whatsapp") || usuario)}
+                            className="px-5 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-sm font-bold transition-colors"
+                        >
+                            Tentar de novo
+                        </button>
+                        <button
+                            onClick={() => { setErroSync(false); setEtapa("triagem"); }}
+                            className="text-xs text-neutral-500 underline hover:text-neutral-300"
+                        >
+                            Voltar ao início
+                        </button>
+                    </div>
+                )}
             </div>
         );
     }
@@ -2097,69 +2189,62 @@ function App() {
         const hojeDataStr = new Date().toLocaleDateString("pt-BR", { day: '2-digit', month: '2-digit' });
 
         return (
-            <div className="fixed inset-0 bg-[#0d0e12] text-neutral-200 flex flex-col p-4 md:p-8 overflow-y-auto font-sans z-40 custom-scrollbar">
-                <header className="w-full max-w-6xl mx-auto flex flex-col sm:flex-row justify-between items-center sm:items-end border-b-2 border-neutral-800 pb-6 mb-8 gap-4 sm:gap-0">
-                    <div className="flex items-center gap-4 text-center sm:text-left flex-col sm:flex-row">
-                        <img src="/logo192.png" alt="Ícone Treino Fit" className="w-14 h-14 rounded-xl shadow-lg border border-neutral-700" />
-                        <div>
-                            <h2 className="text-2xl font-black text-white uppercase tracking-tight">{personalLogado?.nome}</h2>
-                            <div className="flex items-center justify-center sm:justify-start gap-2 mt-2">
-                                <span className="text-xs text-neutral-400 font-bold font-mono bg-neutral-900 border border-neutral-800 px-2 py-1 rounded">{personalLogado?.cref}</span>
-                                <span className={`text-[10px] font-black font-mono uppercase tracking-widest px-2 py-1 rounded border ${personalLogado?.assinaturaAtiva ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-amber-500/10 text-amber-400 border-amber-500/30'}`}>
-                                    {personalLogado?.assinaturaAtiva ? "Licença PRO Ativa" : "Modo Teste Grátis"}
-                                </span>
+            <div className="fixed inset-0 bg-neutral-950 text-neutral-50 flex flex-col overflow-y-auto font-sans z-40 custom-scrollbar">
+                {/* CABEÇALHO FIXO DO PAINEL */}
+                <header className="sticky top-0 z-30 bg-neutral-950/90 backdrop-blur-xl border-b border-white/5">
+                    <div className="w-full max-w-6xl mx-auto px-4 md:px-8 py-3 flex items-center justify-between gap-3">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <img src="/logo192.png" alt="Ícone Treino Fit" className="w-12 h-12 rounded-xl border border-white/5 shrink-0" />
+                            <div className="min-w-0">
+                                <h2 className="text-lg md:text-xl font-bold tracking-tight text-neutral-50 truncate">{personalLogado?.nome}</h2>
+                                <div className="flex flex-wrap items-center gap-2 mt-0.5">
+                                    <span className="text-xs text-neutral-400 font-medium bg-neutral-900 border border-white/5 px-2 py-0.5 rounded-md tabular-nums">{personalLogado?.cref}</span>
+                                    <span className={`text-xs font-semibold uppercase tracking-wide px-2 py-0.5 rounded-md border ${personalLogado?.assinaturaAtiva ? 'bg-blue-500/10 text-blue-400 border-blue-500/30' : 'bg-amber-400/10 text-amber-400 border-amber-400/30'}`}>
+                                        {personalLogado?.assinaturaAtiva ? "Licença PRO Ativa" : "Modo Teste Grátis"}
+                                    </span>
+                                </div>
                             </div>
                         </div>
+                        <button type="button" onClick={handleSair} className="h-12 px-4 bg-neutral-900 border border-white/5 rounded-xl hover:bg-neutral-800 text-xs text-neutral-300 font-semibold uppercase tracking-wide transition-colors shrink-0 active:scale-95">Encerrar Sessão</button>
                     </div>
-                    <button type="button" onClick={handleSair} className="px-6 py-3 bg-neutral-900 border-2 border-neutral-800 rounded-xl hover:bg-neutral-800 text-xs text-neutral-300 font-black uppercase transition-colors shadow-md w-full sm:w-auto">Encerrar Sessão</button>
                 </header>
 
-                <main className="w-full max-w-6xl mx-auto flex-1 grid grid-cols-1 lg:grid-cols-4 gap-8 items-start pb-12">
-                    <div className="lg:col-span-1 flex flex-col gap-6">
-                        <div className="bg-[#16171d] border-2 border-neutral-800 rounded-3xl p-6 shadow-xl">
-                            <h3 className="text-sm font-black uppercase tracking-wider text-white mb-6 border-b border-neutral-800 pb-3">Resumo da Assessoria</h3>
-                            <div className="grid grid-cols-2 gap-3 text-center mb-6">
-                                <div className="p-4 bg-[#0d0e12] border border-neutral-800 rounded-2xl flex flex-col justify-center shadow-inner">
-                                    <p className="text-3xl font-black text-white">{alunosPersonal.length}</p>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-neutral-500 mt-2">Alunos</p>
-                                </div>
-                                <div className="p-4 bg-[#0d0e12] border border-amber-900/30 rounded-2xl flex flex-col justify-center shadow-inner">
-                                    <p className="text-3xl font-black text-amber-500">{alunosPersonal.filter(a => a.statusTreino === "Rascunho IA").length}</p>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-amber-500/70 mt-2">Alertas IA</p>
-                                </div>
-                                <div className="p-4 bg-[#0d0e12] border border-red-900/30 rounded-2xl flex flex-col justify-center shadow-inner">
-                                    <p className="text-3xl font-black text-red-500">{alunosPersonal.filter(a => { const d = calcularDiasSemTreino(a.checkins); return d !== Infinity && d >= 5 && a.statusConta !== 'Off'; }).length}</p>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-red-500/70 mt-2">Em Risco</p>
-                                </div>
-                                <div className="p-4 bg-[#0d0e12] border border-neutral-800 rounded-2xl flex flex-col justify-center shadow-inner">
-                                    <p className="text-3xl font-black text-neutral-500">{alunosPersonal.filter(a => a.statusConta === "Off").length}</p>
-                                    <p className="text-[10px] font-black uppercase tracking-widest text-neutral-600 mt-2">Inativos</p>
-                                </div>
+                <main className="w-full max-w-6xl mx-auto flex-1 px-4 md:px-8 py-6 flex flex-col gap-6 pb-12">
+                    {/* RESUMO DA ASSESSORIA */}
+                    <section>
+                        <h3 className="text-xs font-semibold uppercase tracking-wide text-neutral-400 mb-3">Resumo da Assessoria</h3>
+                        <div className="grid grid-cols-2 md:grid-cols-4 gap-3">
+                            <div className="p-4 bg-neutral-900 border border-white/5 rounded-2xl">
+                                <p className="text-3xl font-bold text-neutral-50 tabular-nums">{alunosPersonal.length}</p>
+                                <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400 mt-1">Alunos</p>
                             </div>
-                            {!personalLogado?.assinaturaAtiva && (
-                                <div className="bg-emerald-500/10 border-2 border-emerald-500/30 p-4 rounded-xl text-center">
-                                    <p className="text-xs text-emerald-400 font-black uppercase tracking-wider">Modo Teste Ativo</p>
-                                    <p className="text-xl font-black text-white mt-1">{alunosPersonal.length} <span className="text-sm text-neutral-400">/ 2 Alunos</span></p>
-                                </div>
-                            )}
+                            <div className="p-4 bg-amber-400/10 border border-amber-400/20 rounded-2xl">
+                                <p className="text-3xl font-bold text-amber-400 tabular-nums">{alunosPersonal.filter(a => a.statusTreino === "Rascunho IA").length}</p>
+                                <p className="text-xs font-semibold uppercase tracking-wide text-amber-400/80 mt-1">Alertas IA</p>
+                            </div>
+                            <div className="p-4 bg-red-500/10 border border-red-500/20 rounded-2xl">
+                                <p className="text-3xl font-bold text-red-400 tabular-nums">{alunosPersonal.filter(a => { const d = calcularDiasSemTreino(a.checkins); return d !== Infinity && d >= 5 && a.statusConta !== 'Off'; }).length}</p>
+                                <p className="text-xs font-semibold uppercase tracking-wide text-red-400/80 mt-1">Em Risco</p>
+                            </div>
+                            <div className="p-4 bg-neutral-900 border border-white/5 rounded-2xl">
+                                <p className="text-3xl font-bold text-neutral-400 tabular-nums">{alunosPersonal.filter(a => a.statusConta === "Off").length}</p>
+                                <p className="text-xs font-semibold uppercase tracking-wide text-neutral-500 mt-1">Inativos</p>
+                            </div>
                         </div>
+                        {!personalLogado?.assinaturaAtiva && (
+                            <div className="mt-3 bg-blue-500/10 border border-blue-500/20 p-4 rounded-2xl flex items-center justify-between gap-3">
+                                <p className="text-xs text-blue-400 font-semibold uppercase tracking-wide">Modo Teste Ativo</p>
+                                <p className="text-xl font-bold text-neutral-50 tabular-nums">{alunosPersonal.length} <span className="text-sm text-neutral-400 font-medium">/ 2 Alunos</span></p>
+                            </div>
+                        )}
+                    </section>
 
-                        <div className="bg-gradient-to-br from-[#16171d] to-emerald-900/10 border-2 border-emerald-500/30 rounded-3xl p-6 shadow-xl relative overflow-hidden">
-                            <div className="absolute -top-4 -right-4 p-4 opacity-5 text-8xl transform rotate-12">🛒</div>
-                            <p className="text-xs font-black uppercase tracking-widest text-emerald-400 mb-3 border-b border-emerald-500/20 pb-2 inline-block">🤝 Parceiro Oficial</p>
-                            <h4 className="text-lg font-black text-white mb-2 mt-2">Hortilife Praticidade</h4>
-                            <p className="text-sm font-bold text-neutral-300 mb-6 leading-relaxed">Aumente a adesão dos seus alunos recomendando nosso parceiro. Eles compram a dieta no app e recebem em casa.</p>
-                            <a href="https://hortilife-praticidade.kyte.site/pt-BR" target="_blank" rel="noopener noreferrer" className="block w-full bg-emerald-600 hover:bg-emerald-500 border border-emerald-400/50 text-white text-center font-black py-4 px-4 rounded-xl text-xs uppercase tracking-widest transition-all shadow-lg shadow-emerald-600/20 active:scale-95">
-                                👉 Ver Catálogo
-                            </a>
-                        </div>
-                    </div>
-
-                    <div className="lg:col-span-3 bg-[#16171d] border-2 border-neutral-800 rounded-3xl p-5 md:p-8 shadow-xl overflow-hidden flex flex-col">
-                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-6 mb-8 border-b-2 border-neutral-800 pb-6">
-                            <h3 className="text-xl font-black uppercase tracking-tighter text-white">Carteira de Clientes</h3>
-                            <div className="flex flex-wrap gap-3 w-full sm:w-auto">
-                                <button type="button" onClick={carregarAlunosAssessoria} className="bg-neutral-800 hover:bg-neutral-700 text-white text-xs font-black px-5 py-3.5 rounded-xl transition-colors uppercase flex-1 sm:flex-none text-center shadow-md border border-neutral-600 flex items-center justify-center gap-2">
+                    {/* CARTEIRA DE CLIENTES */}
+                    <section className="flex flex-col gap-4">
+                        <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
+                            <h3 className="text-xl font-bold tracking-tight text-neutral-50">Carteira de Clientes</h3>
+                            <div className="flex flex-wrap gap-2 w-full sm:w-auto">
+                                <button type="button" onClick={carregarAlunosAssessoria} className="h-12 bg-neutral-900 hover:bg-neutral-800 border border-white/5 text-neutral-50 text-xs font-semibold px-5 rounded-xl transition-colors uppercase tracking-wide flex-1 sm:flex-none text-center flex items-center justify-center gap-2 active:scale-95">
                                     <span>🔄</span> Atualizar
                                 </button>
 
@@ -2170,7 +2255,7 @@ function App() {
                                     const link = `${window.location.origin}${CAMINHO_PRO}?ref=${personalLogado?._id}`;
                                     navigator.clipboard.writeText(link);
                                     alert(`🔗 Link copiado com sucesso!\n\nEnvie este link no WhatsApp do seu aluno:\n\n${link}`);
-                                }} className="bg-blue-600 hover:bg-blue-500 text-white text-xs font-black px-5 py-3.5 rounded-xl transition-colors uppercase flex-1 sm:flex-none text-center shadow-[0_5px_15px_rgba(37,99,235,0.3)] flex items-center justify-center gap-2">
+                                }} className="h-12 bg-neutral-900 hover:bg-neutral-800 border border-blue-500/30 text-blue-400 text-xs font-semibold px-5 rounded-xl transition-colors uppercase tracking-wide flex-1 sm:flex-none text-center flex items-center justify-center gap-2 active:scale-95">
                                     <span>🔗</span> Copiar Link
                                 </button>
 
@@ -2179,229 +2264,96 @@ function App() {
                                         return setModalPlanosPersonal(true);
                                     }
                                     setModalNovoAluno(true);
-                                }} className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black px-5 py-3.5 rounded-xl transition-colors uppercase w-full sm:w-auto text-center shadow-[0_5px_15px_rgba(16,185,129,0.3)] flex items-center justify-center gap-2 mt-2 sm:mt-0">
+                                }} className="h-12 bg-blue-600 hover:bg-blue-500 text-white text-xs font-semibold px-5 rounded-xl transition-colors uppercase tracking-wide w-full sm:w-auto text-center shadow-[0_5px_15px_rgba(37,99,235,0.3)] flex items-center justify-center gap-2 active:scale-95">
                                     <span>+</span> Novo Aluno
                                 </button>
                             </div>
                         </div>
 
-                        <div className="hidden md:block overflow-x-auto custom-scrollbar flex-1">
-                            <table className="w-full text-left border-collapse min-w-[800px]">
-                                <thead>
-                                    <tr className="border-b-2 border-neutral-800 text-[11px] uppercase text-neutral-500 tracking-widest bg-[#0d0e12]">
-                                        <th className="p-4 font-black rounded-tl-xl w-[25%]">Aluno & Contato</th>
-                                        <th className="p-4 font-black w-[15%]">Objetivo</th>
-                                        <th className="p-4 font-black w-[15%] text-center">Status Ficha</th>
-                                        <th className="p-4 font-black w-[15%] text-center">Último Treino</th>
-                                        <th className="p-4 font-black w-[15%] text-center">Retenção</th>
-                                        <th className="p-4 font-black text-right rounded-tr-xl w-[150px] min-w-[150px]">Ações</th>
-                                    </tr>
-                                </thead>
-                                <tbody className="text-sm font-bold divide-y-2 divide-neutral-800/50">
-                                    {alunosPersonal.map((aluno) => {
-                                        const idUnico = aluno.id || aluno._id;
-                                        const checkinDeHoje = aluno.checkins?.find(c => c.data === hojeDataStr);
-
-
-                                        const diasSemTreino = calcularDiasSemTreino(aluno.checkins);
-
-                                        let corFarol = "bg-neutral-800 text-neutral-400 border-neutral-700";
-                                        let iconeFarol = "⚪";
-                                        let textoFarol = "Novo";
-
-                                        if (checkinDeHoje || diasSemTreino === 0) {
-                                            // 🔥 O ALUNO TREINOU HOJE!
-                                            corFarol = "bg-emerald-500/20 text-emerald-400 border-emerald-500/50 shadow-[0_0_15px_rgba(16,185,129,0.2)]";
-                                            iconeFarol = "✅";
-                                            textoFarol = "Treinou Hoje";
-                                        } else if (diasSemTreino !== Infinity) {
-                                            if (diasSemTreino < 3) {
-                                                corFarol = "bg-blue-500/10 text-blue-400 border-blue-500/30";
-                                                iconeFarol = "🟢";
-                                                textoFarol = "Ativo";
-                                            } else if (diasSemTreino >= 3 && diasSemTreino < 5) {
-                                                corFarol = "bg-amber-500/10 text-amber-400 border-amber-500/30";
-                                                iconeFarol = "🟡";
-                                                textoFarol = "Atenção";
-                                            } else {
-                                                // 🔴 ALERTA VERMELHO: Faltou muitos dias
-                                                corFarol = "bg-red-500/20 text-red-500 border-red-500/50 font-black animate-pulse shadow-[0_0_15px_rgba(239,68,68,0.3)]";
-                                                iconeFarol = "🔴";
-                                                textoFarol = `Sumiu (${diasSemTreino} dias)`;
-                                            }
-                                        }
-                                        return (
-                                            <tr key={idUnico} className={`hover:bg-neutral-800/30 transition-colors ${aluno.statusConta === 'Off' ? 'opacity-40 grayscale-[50%]' : ''}`}>
-                                                <td className="p-4">
-                                                    <div className="font-black text-white text-base cursor-pointer hover:text-emerald-400 transition-colors flex items-center gap-2 truncate max-w-[200px]" onClick={() => setAlunoVerFeedback(aluno)}>
-                                                        {aluno.nome} <span className="text-xs opacity-50 bg-neutral-800 px-1.5 py-0.5 rounded text-white">ℹ️</span>
-                                                    </div>
-                                                    <div className="text-xs text-neutral-400 font-bold font-mono mt-1.5">{aluno.whatsapp}</div>
-                                                </td>
-                                                <td className="p-4 text-neutral-300 font-bold text-sm">{aluno.objetivo}</td>
-                                                <td className="p-4 text-center">
-                                                    <span className={`px-3 py-1.5 rounded-lg text-[10px] font-black font-mono uppercase inline-block border ${aluno.statusTreino === 'Rascunho IA' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30 shadow-[0_0_10px_rgba(245,158,11,0.1)]' : aluno.statusTreino === 'Enviado' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-neutral-900 text-neutral-400 border-neutral-700'}`}>
-                                                        {aluno.statusTreino}
-                                                    </span>
-                                                </td>
-                                                <td className="p-4 text-center">
-                                                    {checkinDeHoje ? (
-                                                        <button type="button" onClick={() => setAlunoVerFeedback(aluno)} className="text-[10px] font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-3 py-1.5 rounded-lg animate-pulse hover:bg-emerald-500/20 transition-colors cursor-pointer w-full shadow-inner">
-                                                            🔥 HOJE!
-                                                        </button>
-                                                    ) : aluno.checkins && aluno.checkins.length > 0 ? (
-                                                        <button type="button" onClick={() => setAlunoVerFeedback(aluno)} className="text-[11px] font-bold font-mono text-neutral-300 hover:text-white transition-colors cursor-pointer bg-neutral-900 px-3 py-1.5 rounded-lg border border-neutral-800 w-full hover:border-neutral-600">
-                                                            {aluno.checkins[0].data}
-                                                        </button>
-                                                    ) : (
-                                                        <span className="text-[11px] text-neutral-600 font-bold font-mono block w-full text-center">--/--</span>
-                                                    )}
-                                                </td>
-                                                <td className="p-4 text-center">
-                                                    <div className="flex justify-center items-center gap-2">
-                                                        <span className={`px-3 py-1.5 rounded-lg text-[10px] font-black uppercase border flex items-center gap-1.5 shadow-inner whitespace-nowrap ${corFarol}`}>
-                                                            {iconeFarol} {textoFarol}
-                                                        </span>
-
-                                                        {/* BOTÃO DO WHATSAPP QUANDO O ALUNO SOME (VERSÃO DESKTOP) */}
-                                                        {(diasSemTreino >= 3 || diasSemTreino === Infinity) && aluno.statusConta !== 'Off' && (
-                                                            <button
-                                                                type="button"
-                                                                onClick={() => enviarZapRetencao(aluno, diasSemTreino)}
-                                                                className="flex items-center justify-center flex-shrink-0 w-9 h-9 bg-[#25D366] hover:bg-[#1fad53] text-black rounded-lg transition-all shadow-[0_5px_15px_rgba(37,211,102,0.3)] hover:scale-105"
-                                                                title="Cobrar Presença no WhatsApp"
-                                                                aria-label="Cobrar Presença no WhatsApp"
-                                                            >
-                                                                <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.305-.885-.653-1.482-1.46-1.656-1.758-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" /></svg>
-                                                            </button>
-                                                        )}
-                                                    </div>
-                                                </td>
-                                                <td className="p-4 text-right">
-                                                    <div className="flex flex-col gap-2 w-[120px] ml-auto">
-                                                        <div className="flex gap-2">
-                                                            <button type="button" onClick={() => abrirGeradorTreino(aluno)} className="flex-1 bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black py-2 rounded-lg transition-colors uppercase shadow-sm">
-                                                                {aluno.statusTreino === "Rascunho IA" ? "Ver IA" : "Treino"}
-                                                            </button>
-                                                            <button type="button" onClick={() => setAlunoVerAvaliacao(aluno)} className="flex-1 bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white border border-blue-500/30 text-[10px] font-black py-2 rounded-lg transition-colors uppercase">
-                                                                Perfil
-                                                            </button>
-                                                        </div>
-                                                        <div className="flex gap-2">
-                                                            <button type="button" onClick={() => {
-                                                                setModoEdicaoBiometria(false);
-                                                                setAlunoEditandoPerfil({
-                                                                    ...aluno,
-                                                                    peso: aluno.peso ?? "",
-                                                                    altura: aluno.altura ?? "",
-                                                                    idade: aluno.idade ?? "",
-                                                                    genero: aluno.genero ?? "Masculino",
-                                                                    objetivo: aluno.objetivo ?? aluno.meta ?? "Emagrecimento",
-                                                                    nivel: aluno.nivel ?? "Intermediário",
-                                                                    diasTreino: aluno.diasTreino ?? "5",
-                                                                    restricoes: aluno.restricoes ?? "",
-                                                                    lesoes: aluno.lesoes ?? "",
-                                                                    medidas: aluno.medidas ?? {}
-                                                                });
-                                                            }} className="flex-1 bg-neutral-800 text-neutral-300 hover:bg-neutral-700 hover:text-white border border-neutral-600/50 text-[10px] font-black py-2 rounded-lg transition-colors uppercase">
-                                                                Editar
-                                                            </button>
-                                                            <button type="button" onClick={() => alterStatusContaAluno(idUnico, aluno.statusConta === "Ativo" ? "Off" : "Ativo")} className={`flex-1 border text-[10px] font-black py-2 rounded-lg transition-colors uppercase ${aluno.statusConta === 'Ativo' ? 'border-neutral-700 text-neutral-400 hover:bg-neutral-800 hover:text-white' : 'border-emerald-500 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white'}`}>
-                                                                {aluno.statusConta === "Ativo" ? "Off" : "On"}
-                                                            </button>
-                                                            <button type="button" onClick={() => deletarAluno(idUnico)} className="w-8 bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white border border-red-500/20 rounded-lg font-black text-xs transition-colors flex items-center justify-center">
-                                                                ✕
-                                                            </button>
-                                                        </div>
-                                                    </div>
-                                                </td>
-                                            </tr>
-                                        );
-                                    })}
-                                </tbody>
-                            </table>
-                            {alunosPersonal.length === 0 && (
-                                <div className="text-center py-16 bg-[#0d0e12] rounded-b-xl">
-                                    <p className="text-sm font-black text-neutral-500 uppercase">Sua carteira de alunos está vazia.</p>
-                                    <p className="text-xs font-bold text-neutral-600 mt-2">Clique em "+ Novo Aluno" ou envie seu Link IA para começar.</p>
-                                </div>
-                            )}
-                        </div>
-
-                        <div className="md:hidden flex flex-col space-y-6">
+                        <div className="grid grid-cols-1 md:grid-cols-2 xl:grid-cols-3 gap-4">
                             {alunosPersonal.map((aluno) => {
                                 const idUnico = aluno.id || aluno._id;
                                 const checkinDeHoje = aluno.checkins?.find(c => c.data === hojeDataStr);
 
                                 const diasSemTreino = calcularDiasSemTreino(aluno.checkins);
-                                let corFarol = "bg-neutral-800 text-neutral-400 border-neutral-700";
+
+                                let corFarol = "bg-neutral-800 text-neutral-400 border-white/5";
                                 let iconeFarol = "⚪";
                                 let textoFarol = "Novo";
 
-                                if (diasSemTreino !== Infinity) {
+                                if (checkinDeHoje || diasSemTreino === 0) {
+                                    // 🔥 O ALUNO TREINOU HOJE!
+                                    corFarol = "bg-emerald-500/15 text-emerald-400 border-emerald-500/40";
+                                    iconeFarol = "✅";
+                                    textoFarol = "Treinou Hoje";
+                                } else if (diasSemTreino !== Infinity) {
                                     if (diasSemTreino < 3) {
-                                        corFarol = "bg-emerald-500/10 text-emerald-400 border-emerald-500/30";
+                                        corFarol = "bg-blue-500/10 text-blue-400 border-blue-500/30";
                                         iconeFarol = "🟢";
                                         textoFarol = "Ativo";
                                     } else if (diasSemTreino >= 3 && diasSemTreino < 5) {
-                                        corFarol = "bg-amber-500/10 text-amber-400 border-amber-500/30";
+                                        corFarol = "bg-amber-400/10 text-amber-400 border-amber-400/30";
                                         iconeFarol = "🟡";
                                         textoFarol = "Atenção";
                                     } else {
-                                        corFarol = "bg-red-500/10 text-red-400 border-red-500/30";
+                                        // 🔴 ALERTA VERMELHO: Faltou muitos dias
+                                        corFarol = "bg-red-500/15 text-red-400 border-red-500/40 animate-pulse";
                                         iconeFarol = "🔴";
-                                        textoFarol = "Risco";
+                                        textoFarol = `Sumiu (${diasSemTreino} dias)`;
                                     }
                                 }
 
                                 return (
-                                    <div key={idUnico} className={`bg-[#0d0e12] border-2 border-neutral-800 p-6 rounded-3xl flex flex-col space-y-5 shadow-lg ${aluno.statusConta === 'Off' ? 'opacity-50 grayscale-[50%]' : ''}`}>
-                                        <div className="flex justify-between items-start border-b border-neutral-800 pb-4">
-                                            <div className="flex-1 pr-4">
-                                                <p className="font-black text-white text-lg cursor-pointer hover:text-emerald-400 transition-colors inline-flex items-center gap-2" onClick={() => setAlunoVerFeedback(aluno)}>
-                                                    {aluno.nome} <span className="text-xs opacity-60 bg-neutral-800 px-2 py-1 rounded text-white shadow-inner">ℹ️</span>
+                                    <div key={idUnico} className={`bg-neutral-900 border border-white/5 hover:border-blue-500/30 p-4 rounded-3xl flex flex-col gap-4 transition-colors ${aluno.statusConta === 'Off' ? 'opacity-50 grayscale-[50%]' : ''}`}>
+                                        {/* TOPO: nome, contato e status da ficha */}
+                                        <div className="flex justify-between items-start gap-3">
+                                            <div className="min-w-0">
+                                                <p className="font-bold text-neutral-50 text-lg cursor-pointer hover:text-blue-400 transition-colors inline-flex items-center gap-2 max-w-full" onClick={() => setAlunoVerFeedback(aluno)}>
+                                                    <span className="truncate">{aluno.nome}</span> <span className="text-xs opacity-70 bg-neutral-800 px-1.5 py-0.5 rounded">ℹ️</span>
                                                 </p>
-                                                <p className="text-sm text-neutral-400 font-bold font-mono mt-1.5">{aluno.whatsapp}</p>
+                                                <p className="text-sm text-neutral-400 font-medium mt-0.5 tabular-nums">{aluno.whatsapp}</p>
                                             </div>
-                                            <span className={`px-3 py-1.5 rounded-lg text-[10px] font-black font-mono uppercase text-center shadow-inner border ${aluno.statusTreino === 'Rascunho IA' ? 'bg-amber-500/10 text-amber-400 border-amber-500/30' : aluno.statusTreino === 'Enviado' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-neutral-800 text-neutral-300 border-neutral-700'}`}>
+                                            <span className={`shrink-0 px-2.5 py-1 rounded-lg text-xs font-semibold uppercase text-center border ${aluno.statusTreino === 'Rascunho IA' ? 'bg-amber-400/10 text-amber-400 border-amber-400/30' : aluno.statusTreino === 'Enviado' ? 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30' : 'bg-neutral-800 text-neutral-300 border-white/5'}`}>
                                                 {aluno.statusTreino}
                                             </span>
                                         </div>
 
-                                        <div className="grid grid-cols-2 gap-4">
-                                            <div className="bg-[#16171d] p-4 rounded-2xl border border-neutral-800/50 shadow-inner">
-                                                <p className="text-[10px] uppercase text-neutral-500 font-black mb-1">Objetivo Base</p>
-                                                <p className="text-sm font-black text-white truncate">{aluno.objetivo}</p>
+                                        {/* OBJETIVO E ÚLTIMO TREINO */}
+                                        <div className="grid grid-cols-2 gap-3">
+                                            <div className="bg-neutral-800/60 p-3 rounded-2xl border border-white/5">
+                                                <p className="text-xs uppercase text-neutral-400 font-semibold mb-1">Objetivo</p>
+                                                <p className="text-sm font-semibold text-neutral-50 truncate">{aluno.objetivo}</p>
                                             </div>
-                                            <div className="bg-[#16171d] p-4 rounded-2xl border border-neutral-800/50 shadow-inner flex flex-col justify-center">
-                                                <p className="text-[10px] uppercase text-neutral-500 font-black mb-1.5">Último Treino</p>
+                                            <div className="bg-neutral-800/60 p-3 rounded-2xl border border-white/5 flex flex-col justify-center">
+                                                <p className="text-xs uppercase text-neutral-400 font-semibold mb-1">Último Treino</p>
                                                 {checkinDeHoje ? (
-                                                    <button type="button" onClick={() => setAlunoVerFeedback(aluno)} className="text-xs font-black text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-md animate-pulse cursor-pointer w-full shadow-sm">
+                                                    <button type="button" onClick={() => setAlunoVerFeedback(aluno)} className="text-xs font-semibold text-emerald-400 bg-emerald-500/10 border border-emerald-500/30 px-2.5 py-1 rounded-md animate-pulse cursor-pointer w-full">
                                                         🔥 HOJE!
                                                     </button>
                                                 ) : aluno.checkins && aluno.checkins.length > 0 ? (
-                                                    <button type="button" onClick={() => setAlunoVerFeedback(aluno)} className="text-xs font-black font-mono text-neutral-300 cursor-pointer hover:text-white bg-neutral-900 border border-neutral-800 py-1.5 rounded-lg w-full">
+                                                    <button type="button" onClick={() => setAlunoVerFeedback(aluno)} className="text-sm font-semibold text-neutral-300 cursor-pointer hover:text-neutral-50 bg-neutral-900 border border-white/5 py-1 rounded-lg w-full tabular-nums">
                                                         {aluno.checkins[0].data}
                                                     </button>
                                                 ) : (
-                                                    <span className="text-xs text-neutral-500 font-black font-mono block w-full text-center">--/--</span>
+                                                    <span className="text-sm text-neutral-500 font-semibold block w-full text-center">--/--</span>
                                                 )}
                                             </div>
                                         </div>
 
-                                        <div className="bg-[#16171d] p-4 rounded-2xl border border-neutral-800/50 mt-1 flex flex-col gap-3 shadow-inner">
-                                            <div className="flex items-center gap-2">
-                                                <span className={`px-4 py-2 rounded-lg text-xs font-black uppercase border flex items-center gap-2 shadow-sm ${corFarol}`}>
-                                                    {iconeFarol} {textoFarol}
-                                                </span>
-                                            </div>
+                                        {/* RETENÇÃO */}
+                                        <div className="flex items-center justify-between gap-2">
+                                            <span className={`px-3 py-1.5 rounded-lg text-xs font-semibold uppercase border flex items-center gap-1.5 whitespace-nowrap ${corFarol}`}>
+                                                {iconeFarol} {textoFarol}
+                                            </span>
 
-                                            {/* BOTÃO DO WHATSAPP QUANDO O ALUNO SOME (VERSÃO MOBILE) */}
+                                            {/* BOTÃO DO WHATSAPP QUANDO O ALUNO SOME */}
                                             {(diasSemTreino >= 3 || diasSemTreino === Infinity) && aluno.statusConta !== 'Off' && (
                                                 <button
                                                     type="button"
                                                     onClick={() => enviarZapRetencao(aluno, diasSemTreino)}
-                                                    className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1fad53] text-black w-full px-4 py-3 rounded-lg text-xs font-black uppercase transition-all shadow-[0_5px_15px_rgba(37,211,102,0.3)] active:scale-95"
+                                                    className="flex items-center justify-center gap-2 bg-[#25D366] hover:bg-[#1fad53] text-neutral-950 h-12 px-4 rounded-xl text-xs font-semibold uppercase transition-all active:scale-95"
+                                                    title="Cobrar Presença no WhatsApp"
+                                                    aria-label="Cobrar Presença no WhatsApp"
                                                 >
                                                     <svg className="w-5 h-5" fill="currentColor" viewBox="0 0 24 24"><path d="M17.472 14.382c-.297-.149-1.758-.867-2.03-.967-.273-.099-.471-.148-.67.15-.197.297-.767.966-.94 1.164-.173.199-.347.223-.644.075-.297-.15-1.255-.463-2.39-1.305-.885-.653-1.482-1.46-1.656-1.758-.173-.297-.018-.458.13-.606.134-.133.298-.347.446-.52.149-.174.198-.298.298-.497.099-.198.05-.371-.025-.52-.075-.149-.669-1.612-.916-2.207-.242-.579-.487-.5-.669-.51-.173-.008-.371-.01-.57-.01-.198 0-.52.074-.792.372-.272.297-1.04 1.016-1.04 2.479 0 1.462 1.065 2.875 1.213 3.074.149.198 2.096 3.2 5.077 4.487.709.306 1.262.489 1.694.625.712.227 1.36.195 1.871.118.571-.085 1.758-.719 2.006-1.413.248-.694.248-1.289.173-1.413-.074-.124-.272-.198-.57-.347m-5.421 7.403h-.004a9.87 9.87 0 01-5.031-1.378l-.361-.214-3.741.982.998-3.648-.235-.374a9.86 9.86 0 01-1.51-5.26c.001-5.45 4.436-9.884 9.888-9.884 2.64 0 5.122 1.03 6.988 2.898a9.825 9.825 0 012.893 6.994c-.003 5.45-4.437 9.884-9.885 9.884m8.413-18.297A11.815 11.815 0 0012.05 0C5.495 0 .16 5.335.157 11.892c0 2.096.547 4.142 1.588 5.945L.057 24l6.305-1.654a11.882 11.882 0 005.683 1.448h.005c6.554 0 11.89-5.335 11.893-11.893a11.821 11.821 0 00-3.48-8.413Z" /></svg>
                                                     Cobrar Presença
@@ -2409,12 +2361,13 @@ function App() {
                                             )}
                                         </div>
 
-                                        <div className="pt-2 grid grid-cols-2 gap-3 border-t border-neutral-800 mt-2">
-                                            <button type="button" onClick={() => abrirGeradorTreino(aluno)} className="col-span-2 bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black py-4 rounded-xl transition-colors uppercase shadow-[0_5px_15px_rgba(16,185,129,0.3)] flex items-center justify-center gap-2">
+                                        {/* AÇÕES */}
+                                        <div className="grid grid-cols-2 gap-2 pt-3 border-t border-white/5">
+                                            <button type="button" onClick={() => abrirGeradorTreino(aluno)} className="col-span-2 h-12 bg-blue-600 hover:bg-blue-500 text-white text-sm font-semibold rounded-xl transition-colors uppercase tracking-wide shadow-[0_5px_15px_rgba(37,99,235,0.25)] flex items-center justify-center gap-2 active:scale-95">
                                                 <span>{aluno.statusTreino === "Rascunho IA" ? "🤖" : "📝"}</span> {aluno.statusTreino === "Rascunho IA" ? "Revisar Plano IA" : "Editar Treino Atual"}
                                             </button>
 
-                                            <button type="button" onClick={() => setAlunoVerAvaliacao(aluno)} className="bg-blue-600/20 text-blue-400 hover:bg-blue-600 hover:text-white border-2 border-blue-500/30 text-[11px] font-black py-3.5 rounded-xl transition-colors uppercase flex items-center justify-center gap-1.5 shadow-sm">
+                                            <button type="button" onClick={() => setAlunoVerAvaliacao(aluno)} className="h-12 bg-blue-500/10 text-blue-400 hover:bg-blue-600 hover:text-white border border-blue-500/30 text-xs font-semibold rounded-xl transition-colors uppercase flex items-center justify-center gap-1.5 active:scale-95">
                                                 📊 Avaliação Fís.
                                             </button>
 
@@ -2433,15 +2386,15 @@ function App() {
                                                     lesoes: aluno.lesoes ?? "",
                                                     medidas: aluno.medidas ?? {}
                                                 });
-                                            }} className="bg-neutral-800 text-neutral-300 hover:bg-neutral-700 hover:text-white border-2 border-neutral-700 text-[11px] font-black py-3.5 rounded-xl transition-colors uppercase flex items-center justify-center gap-1.5 shadow-sm">
+                                            }} className="h-12 bg-neutral-800 text-neutral-300 hover:bg-neutral-700 hover:text-neutral-50 border border-white/5 text-xs font-semibold rounded-xl transition-colors uppercase flex items-center justify-center gap-1.5 active:scale-95">
                                                 ✏️ Dados / Perfil
                                             </button>
 
-                                            <button type="button" onClick={() => alterStatusContaAluno(idUnico, aluno.statusConta === "Ativo" ? "Off" : "Ativo")} className={`border-2 text-[11px] font-black py-3 rounded-xl transition-colors uppercase shadow-sm ${aluno.statusConta === 'Ativo' ? 'border-neutral-700 text-neutral-400 hover:bg-neutral-800 hover:text-white' : 'border-emerald-500 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500 hover:text-white'}`}>
+                                            <button type="button" onClick={() => alterStatusContaAluno(idUnico, aluno.statusConta === "Ativo" ? "Off" : "Ativo")} className={`h-12 border text-xs font-semibold rounded-xl transition-colors uppercase active:scale-95 ${aluno.statusConta === 'Ativo' ? 'border-white/5 text-neutral-400 hover:bg-neutral-800' : 'border-emerald-500/40 text-emerald-400 bg-emerald-500/10 hover:bg-emerald-500/20'}`}>
                                                 {aluno.statusConta === "Ativo" ? "⏸️ Pausar Conta" : "▶️ Ativar Conta"}
                                             </button>
 
-                                            <button type="button" onClick={() => deletarAluno(idUnico)} className="bg-red-500/10 text-red-500 hover:bg-red-500 hover:text-white border-2 border-red-500/20 rounded-xl font-black text-[11px] py-3 uppercase transition-colors flex items-center justify-center gap-1.5 shadow-sm">
+                                            <button type="button" onClick={() => deletarAluno(idUnico)} className="h-12 bg-red-500/10 text-red-400 hover:bg-red-500 hover:text-white border border-red-500/20 rounded-xl font-semibold text-xs uppercase transition-colors flex items-center justify-center gap-1.5 active:scale-95">
                                                 ✕ Excluir Aluno
                                             </button>
                                         </div>
@@ -2449,20 +2402,40 @@ function App() {
                                 );
                             })}
                         </div>
+
+                        {alunosPersonal.length === 0 && (
+                            <div className="text-center py-16 bg-neutral-900 border border-dashed border-white/10 rounded-3xl">
+                                <p className="text-sm font-semibold text-neutral-400 uppercase">Sua carteira de alunos está vazia.</p>
+                                <p className="text-sm font-medium text-neutral-500 mt-2">Clique em "+ Novo Aluno" ou envie seu Link IA para começar.</p>
+                            </div>
+                        )}
+                    </section>
+
+                    {/* PARCEIRO */}
+                    <div className="bg-gradient-to-r from-blue-900/20 to-neutral-900 border border-blue-500/20 rounded-3xl p-5 relative overflow-hidden flex flex-col sm:flex-row sm:items-center justify-between gap-4">
+                        <div className="absolute -top-4 -right-4 p-4 opacity-5 text-8xl transform rotate-12 pointer-events-none">🛒</div>
+                        <div className="relative">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-blue-400 mb-1">🤝 Parceiro Oficial</p>
+                            <h4 className="text-lg font-bold text-neutral-50 mb-1">Hortilife Praticidade</h4>
+                            <p className="text-sm font-medium text-neutral-400 leading-relaxed max-w-xl">Aumente a adesão dos seus alunos recomendando nosso parceiro. Eles compram a dieta no app e recebem em casa.</p>
+                        </div>
+                        <a href="https://hortilife-praticidade.kyte.site/pt-BR" target="_blank" rel="noopener noreferrer" className="relative shrink-0 h-12 px-6 bg-blue-600 hover:bg-blue-500 text-white text-center font-semibold rounded-xl text-sm uppercase tracking-wide transition-colors active:scale-95 flex items-center justify-center">
+                            👉 Ver Catálogo
+                        </a>
                     </div>
                 </main>
 
                 {/* MODAL PRESCREVER TREINO MANUAL */}
                 {/* MODAL PRESCREVER TREINO MANUAL OU VIA IA */}
                 {alunoEmEdicao && (
-                    <div className="fixed inset-0 z-50 bg-black/95 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div className="w-full max-w-3xl bg-[#16171d] border-2 border-neutral-800 rounded-[2rem] shadow-[0_0_50px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col max-h-[95vh] h-full sm:h-auto">
-                            <header className="p-6 md:p-8 border-b-2 border-neutral-800 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-gradient-to-r from-[#1c1d26] to-[#16171d] gap-4 sm:gap-0">
+                    <div className="fixed inset-0 z-50 bg-neutral-950/90 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+                        <div className="w-full max-w-3xl bg-neutral-900 border border-white/5 rounded-t-3xl sm:rounded-3xl shadow-[0_0_50px_rgba(0,0,0,0.8)] overflow-hidden flex flex-col max-h-[95vh] h-full sm:h-auto">
+                            <header className="p-6 md:p-8 border-b border-white/5 flex flex-col sm:flex-row justify-between items-start sm:items-center bg-gradient-to-r from-neutral-900 to-neutral-900 gap-4 sm:gap-0">
                                 <div>
-                                    <span className="inline-block px-3 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-lg text-xs font-mono font-black uppercase tracking-widest mb-2 shadow-inner">⚡ Prescrevendo Plano Pro</span>
-                                    <h3 className="text-3xl font-black text-white uppercase tracking-tight">{alunoEmEdicao.nome}</h3>
+                                    <span className="inline-block px-3 py-1 bg-emerald-500/10 text-emerald-400 border border-emerald-500/20 rounded-lg text-xs font-mono font-bold uppercase tracking-widest mb-2 ">⚡ Prescrevendo Plano Pro</span>
+                                    <h3 className="text-3xl font-bold text-neutral-50 uppercase tracking-tight">{alunoEmEdicao.nome}</h3>
                                 </div>
-                                <button type="button" onClick={() => setAlunoEmEdicao(null)} className="text-neutral-400 hover:text-white text-xs uppercase font-mono font-black border-2 border-neutral-700 hover:bg-neutral-800 px-4 py-2.5 rounded-xl transition-all shadow-sm">Fechar ✕</button>
+                                <button type="button" onClick={() => setAlunoEmEdicao(null)} className="text-neutral-400 hover:text-neutral-50 text-xs uppercase font-mono font-bold border border-white/10 hover:bg-neutral-800 px-4 py-2.5 rounded-xl transition-all shadow-sm">Fechar ✕</button>
                             </header>
 
 
@@ -2471,8 +2444,8 @@ function App() {
 
                                 {/* ✅ NOVO: RESUMO TÉCNICO DA IA (números que ela usou + alertas para revisar) */}
                                 {alunoEmEdicao.resumoIA && (
-                                    <div className="bg-[#0d0e12] p-5 rounded-3xl border-2 border-amber-500/30 space-y-4">
-                                        <p className="text-sm uppercase font-black tracking-wider text-amber-400 flex items-center gap-2"><span>🤖</span> Base calculada pela IA</p>
+                                    <div className="bg-neutral-800/70 p-5 rounded-3xl border border-amber-500/30 space-y-4">
+                                        <p className="text-sm uppercase font-bold tracking-wider text-amber-400 flex items-center gap-2"><span>🤖</span> Base calculada pela IA</p>
                                         <div className="grid grid-cols-2 sm:grid-cols-4 gap-2 text-center">
                                             {[
                                                 ["Calorias", `${alunoEmEdicao.resumoIA.calorias} kcal`],
@@ -2484,9 +2457,9 @@ function App() {
                                                 ["IMC", alunoEmEdicao.resumoIA.imc],
                                                 ["Fórmula", alunoEmEdicao.resumoIA.formula],
                                             ].map(([rotulo, valor]) => (
-                                                <div key={rotulo} className="bg-[#16171d] border border-neutral-800 rounded-xl p-3">
-                                                    <p className="text-[9px] uppercase font-black text-neutral-500">{rotulo}</p>
-                                                    <p className="text-xs font-black text-white mt-1">{valor ?? "-"}</p>
+                                                <div key={rotulo} className="bg-neutral-900 border border-white/5 rounded-xl p-3">
+                                                    <p className="text-xs uppercase font-bold text-neutral-500">{rotulo}</p>
+                                                    <p className="text-xs font-bold text-neutral-50 mt-1">{valor ?? "-"}</p>
                                                 </div>
                                             ))}
                                         </div>
@@ -2496,7 +2469,7 @@ function App() {
                                         )}
                                         {[...(alunoEmEdicao.resumoIA.alertas || []), ...(alunoEmEdicao.resumoIA.avisosIA || [])].length > 0 && (
                                             <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
-                                                <p className="text-[10px] uppercase font-black text-amber-400 mb-1">⚠️ Revise antes de enviar</p>
+                                                <p className="text-xs uppercase font-bold text-amber-400 mb-1">⚠️ Revise antes de enviar</p>
                                                 <ul className="text-xs text-amber-100/90 font-medium space-y-1 list-disc ml-4">
                                                     {[...(alunoEmEdicao.resumoIA.alertas || []), ...(alunoEmEdicao.resumoIA.avisosIA || [])].map((a, i) => <li key={i}>{a}</li>)}
                                                 </ul>
@@ -2510,24 +2483,24 @@ function App() {
                                     </div>
                                 )}
 
-                                <div className="bg-gradient-to-br from-[#0d0e12] to-blue-900/10 p-6 rounded-3xl border-2 border-blue-500/30 shadow-inner relative overflow-hidden">
+                                <div className="bg-gradient-to-br from-[#0d0e12] to-blue-900/10 p-6 rounded-3xl border border-blue-500/30  relative overflow-hidden">
                                     <div className="absolute -right-4 -top-4 text-7xl opacity-10">💧</div>
-                                    <label className="text-sm uppercase font-black tracking-wider text-blue-400 block mb-4 flex items-center gap-2">
+                                    <label className="text-sm uppercase font-bold tracking-wider text-blue-400 block mb-4 flex items-center gap-2">
                                         <span className="text-xl">🚰</span> Meta de Hidratação Diária
                                     </label>
-                                    <input required type="text" className="w-full bg-[#16171d] border-2 border-neutral-800 p-4 rounded-xl text-lg text-white font-black outline-none focus:border-blue-400 focus:shadow-[0_0_15px_rgba(59,130,246,0.3)] transition-all placeholder-neutral-600" value={aguaForm} onChange={(e) => setAguaForm(e.target.value)} placeholder="Ex: 3.5 Litros" />
+                                    <input required type="text" className="w-full bg-neutral-900 border border-white/5 h-12 px-4 rounded-xl text-lg text-neutral-50 font-bold outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30  transition-all placeholder-neutral-600" value={aguaForm} onChange={(e) => setAguaForm(e.target.value)} placeholder="Ex: 3.5 Litros" />
                                 </div>
 
                                 <div>
-                                    <p className="text-sm font-black uppercase tracking-wider text-neutral-300 mb-4 border-b border-neutral-800/60 pb-2">Estrutura de Exercícios Semanal</p>
+                                    <p className="text-sm font-bold uppercase tracking-wider text-neutral-300 mb-4 border-b border-white/5 pb-2">Estrutura de Exercícios Semanal</p>
 
-                                    <div className="flex gap-2 overflow-x-auto pb-3 border-b border-neutral-800/40 mb-5 scrollbar-none">
+                                    <div className="flex gap-2 overflow-x-auto pb-3 border-b border-white/5/40 mb-5 scrollbar-none">
                                         {DIAS_SEMANA.map(dia => (
                                             <button
                                                 key={dia}
                                                 type="button"
                                                 onClick={() => setDiaAbaPersonal(dia)}
-                                                className={`px-5 py-2.5 rounded-xl text-xs font-black uppercase transition-all flex-shrink-0 border-2 ${diaAbaPersonal === dia
+                                                className={`px-5 py-2.5 rounded-xl text-xs font-bold uppercase transition-all flex-shrink-0 border ${diaAbaPersonal === dia
                                                     ? 'bg-neutral-800/50 border-emerald-500 text-emerald-400 shadow-lg'
                                                     : 'border-transparent text-neutral-400 hover:bg-neutral-800 hover:text-neutral-200'
                                                     }`}
@@ -2538,30 +2511,30 @@ function App() {
                                     </div>
 
                                     <div className="flex justify-between items-center mb-4">
-                                        <p className="text-xs font-mono text-emerald-400 font-black uppercase">Treino de {diaAbaPersonal}</p>
-                                        <button type="button" onClick={adicionarExercicioForm} className="bg-emerald-600/10 text-emerald-400 border-2 border-emerald-500/30 text-xs font-black px-4 py-2 rounded-xl hover:bg-emerald-600/20 transition-all uppercase shadow-sm">+ Exercício</button>
+                                        <p className="text-xs font-mono text-emerald-400 font-bold uppercase">Treino de {diaAbaPersonal}</p>
+                                        <button type="button" onClick={adicionarExercicioForm} className="bg-emerald-600/10 text-emerald-400 border border-emerald-500/30 text-xs font-bold px-4 py-2 rounded-xl hover:bg-emerald-600/20 transition-all uppercase shadow-sm">+ Exercício</button>
                                     </div>
                                     {/* ✅ NOVO: foco do dia (a IA já preenche, ex.: "Peito e Tríceps + Finisher") */}
-                                    <input type="text" placeholder="Foco do dia (ex: Peito e Tríceps)" className="w-full bg-[#0d0e12] border-2 border-neutral-800 p-3 rounded-xl text-sm font-bold outline-none text-white focus:border-emerald-500/50 placeholder-neutral-600 mb-4" value={(treinoForm.find(d => d.dia === diaAbaPersonal) || {}).foco || ""} onChange={(e) => handleFocoDiaChange(e.target.value)} />
+                                    <input type="text" placeholder="Foco do dia (ex: Peito e Tríceps)" className="w-full bg-neutral-800/70 border border-white/5 h-12 px-4 rounded-xl text-sm font-bold outline-none text-neutral-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 placeholder-neutral-600 mb-4" value={(treinoForm.find(d => d.dia === diaAbaPersonal) || {}).foco || ""} onChange={(e) => handleFocoDiaChange(e.target.value)} />
 
                                     <div className="space-y-4">
                                         {(() => {
                                             const diaObj = treinoForm.find(d => d.dia === diaAbaPersonal) || { exercicios: [] };
                                             if (diaObj.exercicios.length === 0) {
-                                                return <p className="text-sm text-neutral-400 font-bold uppercase italic text-center py-6 bg-[#0d0e12] rounded-2xl border-2 border-neutral-800">Nenhum exercício cadastrado para {diaAbaPersonal}.</p>;
+                                                return <p className="text-sm text-neutral-400 font-bold uppercase italic text-center py-6 bg-neutral-800/70 rounded-2xl border border-white/5">Nenhum exercício cadastrado para {diaAbaPersonal}.</p>;
                                             }
 
                                             return diaObj.exercicios.map((ex, idx) => (
-                                                <div key={idx} className="bg-[#0d0e12] border-2 border-neutral-800 p-5 rounded-2xl space-y-4 relative group shadow-sm">
-                                                    <button type="button" onClick={() => removerExercicioForm(idx)} className="absolute top-4 right-4 text-neutral-500 hover:text-red-400 text-[10px] uppercase font-mono font-black tracking-wider transition-colors bg-[#16171d] px-2 py-1 rounded border border-neutral-800">Remover</button>
+                                                <div key={idx} className="bg-neutral-800/70 border border-white/5 p-5 rounded-2xl space-y-4 relative group shadow-sm">
+                                                    <button type="button" onClick={() => removerExercicioForm(idx)} className="absolute top-4 right-4 text-neutral-500 hover:text-red-400 text-xs uppercase font-mono font-bold tracking-wider transition-colors bg-neutral-900 px-2 py-1 rounded border border-white/5">Remover</button>
                                                     <div className="grid grid-cols-1 sm:grid-cols-3 gap-4 pt-4 sm:pt-0">
-                                                        <div className="sm:col-span-1"><label className="text-[10px] uppercase font-black text-neutral-400 block mb-1.5">Movimento</label><input required type="text" className="w-full bg-[#16171d] border-2 border-neutral-800 p-3 rounded-xl text-sm font-bold outline-none text-white focus:border-emerald-500/50" value={ex.nome || ""} onChange={(e) => handleExercicioChange(idx, "nome", e.target.value)} /></div>
-                                                        <div><label className="text-[10px] uppercase font-black text-neutral-400 block mb-1.5">Séries</label><input required type="number" className="w-full bg-[#16171d] border-2 border-neutral-800 p-3 rounded-xl text-sm font-bold outline-none text-white focus:border-emerald-500/50" value={ex.series || 0} onChange={(e) => handleExercicioChange(idx, "series", Number(e.target.value))} /></div>
-                                                        <div><label className="text-[10px] uppercase font-black text-neutral-400 block mb-1.5">Repetições/Tempo</label><input required type="text" className="w-full bg-[#16171d] border-2 border-neutral-800 p-3 rounded-xl text-sm font-bold outline-none text-white focus:border-emerald-500/50" value={ex.reps || ""} onChange={(e) => handleExercicioChange(idx, "reps", e.target.value)} /></div>
+                                                        <div className="sm:col-span-1"><label className="text-xs uppercase font-bold text-neutral-400 block mb-1.5">Movimento</label><input required type="text" className="w-full bg-neutral-900 border border-white/5 h-12 px-4 rounded-xl text-sm font-bold outline-none text-neutral-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30" value={ex.nome || ""} onChange={(e) => handleExercicioChange(idx, "nome", e.target.value)} /></div>
+                                                        <div><label className="text-xs uppercase font-bold text-neutral-400 block mb-1.5">Séries</label><input required type="number" className="w-full bg-neutral-900 border border-white/5 h-12 px-4 rounded-xl text-sm font-bold outline-none text-neutral-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30" value={ex.series || 0} onChange={(e) => handleExercicioChange(idx, "series", Number(e.target.value))} /></div>
+                                                        <div><label className="text-xs uppercase font-bold text-neutral-400 block mb-1.5">Repetições/Tempo</label><input required type="text" className="w-full bg-neutral-900 border border-white/5 h-12 px-4 rounded-xl text-sm font-bold outline-none text-neutral-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30" value={ex.reps || ""} onChange={(e) => handleExercicioChange(idx, "reps", e.target.value)} /></div>
                                                     </div>
                                                     <div className="grid grid-cols-1 sm:grid-cols-4 gap-4">
-                                                        <div><label className="text-[10px] uppercase font-black text-neutral-400 block mb-1.5">Descanso</label><input type="text" placeholder="60s" className="w-full bg-[#16171d] border-2 border-neutral-800 p-3 rounded-xl text-sm font-bold outline-none text-white focus:border-emerald-500/50 placeholder-neutral-600" value={ex.descanso || ""} onChange={(e) => handleExercicioChange(idx, "descanso", e.target.value)} /></div>
-                                                        <div className="sm:col-span-3"><label className="text-[10px] uppercase font-black text-neutral-400 block mb-1.5">Observação</label><input type="text" className="w-full bg-[#16171d] border-2 border-neutral-800 p-3 rounded-xl text-sm font-bold outline-none text-white focus:border-emerald-500/50 placeholder-neutral-600" value={ex.obs || ""} onChange={(e) => handleExercicioChange(idx, "obs", e.target.value)} /></div>
+                                                        <div><label className="text-xs uppercase font-bold text-neutral-400 block mb-1.5">Descanso</label><input type="text" placeholder="60s" className="w-full bg-neutral-900 border border-white/5 h-12 px-4 rounded-xl text-sm font-bold outline-none text-neutral-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 placeholder-neutral-600" value={ex.descanso || ""} onChange={(e) => handleExercicioChange(idx, "descanso", e.target.value)} /></div>
+                                                        <div className="sm:col-span-3"><label className="text-xs uppercase font-bold text-neutral-400 block mb-1.5">Observação</label><input type="text" className="w-full bg-neutral-900 border border-white/5 h-12 px-4 rounded-xl text-sm font-bold outline-none text-neutral-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 placeholder-neutral-600" value={ex.obs || ""} onChange={(e) => handleExercicioChange(idx, "obs", e.target.value)} /></div>
                                                     </div>
                                                 </div>
                                             ));
@@ -2569,21 +2542,21 @@ function App() {
                                     </div>
                                 </div>
 
-                                <div className="pt-6 border-t border-neutral-800/60">
-                                    <div className="flex justify-between items-center pb-3 border-b border-neutral-800/60 mb-4"><p className="text-sm font-black uppercase tracking-wider text-neutral-300">Planejamento Nutricional</p><button type="button" onClick={adicionarDietaForm} className="bg-blue-600/10 text-blue-400 border-2 border-blue-500/30 text-xs font-black px-4 py-2 rounded-xl hover:bg-blue-600/20 transition-all uppercase shadow-sm">+ Refeição</button></div>
+                                <div className="pt-6 border-t border-white/5">
+                                    <div className="flex justify-between items-center pb-3 border-b border-white/5 mb-4"><p className="text-sm font-bold uppercase tracking-wider text-neutral-300">Planejamento Nutricional</p><button type="button" onClick={adicionarDietaForm} className="bg-blue-600/10 text-blue-400 border border-blue-500/30 text-xs font-bold px-4 py-2 rounded-xl hover:bg-blue-600/20 transition-all uppercase shadow-sm">+ Refeição</button></div>
                                     <div className="space-y-4">
                                         {dietaForm.map((ref, idx) => (
-                                            <div key={idx} className="bg-[#0d0e12] border-2 border-neutral-800 p-4 rounded-2xl flex flex-col gap-3 relative shadow-sm">
-                                                <div className="pr-10"><label className="text-[10px] uppercase font-black text-neutral-400 block mb-1.5">Horário / Refeição</label><input required type="text" placeholder="Ex: 12:30 - Almoço" className="w-full bg-[#16171d] border-2 border-neutral-800 p-3 rounded-xl text-sm font-bold outline-none text-white focus:border-blue-500/50 placeholder-neutral-600" value={ref.refeicao || ""} onChange={(e) => handleDietaChange(idx, "refeicao", e.target.value)} /></div>
+                                            <div key={idx} className="bg-neutral-800/70 border border-white/5 p-4 rounded-2xl flex flex-col gap-3 relative shadow-sm">
+                                                <div className="pr-10"><label className="text-xs uppercase font-bold text-neutral-400 block mb-1.5">Horário / Refeição</label><input required type="text" placeholder="Ex: 12:30 - Almoço" className="w-full bg-neutral-900 border border-white/5 h-12 px-4 rounded-xl text-sm font-bold outline-none text-neutral-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 placeholder-neutral-600" value={ref.refeicao || ""} onChange={(e) => handleDietaChange(idx, "refeicao", e.target.value)} /></div>
                                                 {/* ✅ Antes o campo "itens" era descartado pelo banco e as opções da IA não apareciam. Agora: uma opção por linha. */}
-                                                <div><label className="text-[10px] uppercase font-black text-neutral-400 block mb-1.5">Opções (uma por linha)</label><textarea required rows={Math.max(3, (ref.opcoes || []).length)} placeholder={"Opção 1: 150g frango + 150g arroz + feijão\nOpção 2: ..."} className="w-full bg-[#16171d] border-2 border-neutral-800 p-3 rounded-xl text-xs font-bold outline-none text-white focus:border-blue-500/50 placeholder-neutral-600 leading-relaxed resize-y" value={(ref.opcoes || []).join("\n")} onChange={(e) => handleOpcoesTexto(idx, e.target.value)} /></div>
-                                                <button type="button" onClick={() => removerDietaForm(idx)} className="absolute top-4 right-4 text-neutral-500 hover:text-red-400 font-black text-lg bg-[#16171d] w-8 h-8 rounded-lg border border-neutral-800 flex items-center justify-center transition-colors">✕</button>
+                                                <div><label className="text-xs uppercase font-bold text-neutral-400 block mb-1.5">Opções (uma por linha)</label><textarea required rows={Math.max(3, (ref.opcoes || []).length)} placeholder={"Opção 1: 150g frango + 150g arroz + feijão\nOpção 2: ..."} className="w-full bg-neutral-900 border border-white/5 p-3 rounded-xl text-xs font-bold outline-none text-neutral-50 focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 placeholder-neutral-600 leading-relaxed resize-y" value={(ref.opcoes || []).join("\n")} onChange={(e) => handleOpcoesTexto(idx, e.target.value)} /></div>
+                                                <button type="button" onClick={() => removerDietaForm(idx)} className="absolute top-4 right-4 text-neutral-500 hover:text-red-400 font-bold text-lg bg-neutral-900 w-8 h-8 rounded-lg border border-white/5 flex items-center justify-center transition-colors">✕</button>
                                             </div>
                                         ))}
                                     </div>
                                 </div>
 
-                                <footer className="pt-6 border-t border-neutral-800 flex gap-4 justify-end text-sm font-black"><button type="button" onClick={() => setAlunoEmEdicao(null)} className="bg-transparent border-2 border-neutral-800 text-neutral-300 p-4 rounded-xl uppercase tracking-wider hover:bg-neutral-800 transition-colors">Cancelar</button><button type="submit" className="bg-emerald-600 hover:bg-emerald-500 text-white p-4 rounded-xl uppercase tracking-wider transition-colors shadow-[0_10px_20px_rgba(16,185,129,0.2)] px-8">Salvar e Enviar para Aluno</button></footer>
+                                <footer className="pt-6 border-t border-white/5 flex gap-4 justify-end text-sm font-bold"><button type="button" onClick={() => setAlunoEmEdicao(null)} className="bg-transparent border border-white/5 text-neutral-300 p-4 rounded-xl uppercase tracking-wider hover:bg-neutral-800 transition-colors">Cancelar</button><button type="submit" className="bg-blue-600 hover:bg-blue-500 text-neutral-50 p-4 rounded-xl uppercase tracking-wider transition-colors shadow-[0_10px_20px_rgba(16,185,129,0.2)] px-8">Salvar e Enviar para Aluno</button></footer>
                             </form>
                         </div>
                     </div>
@@ -2591,43 +2564,43 @@ function App() {
 
                 {/* MODAL DE EDIÇÃO DE PERFIL DO ALUNO */}
                 {alunoEditandoPerfil && (
-                    <div className="fixed inset-0 z-[999] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
-                        <div className="w-full max-w-2xl bg-[#16171d] border-2 border-neutral-800 rounded-[2rem] shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col max-h-[95vh] overflow-hidden">
-                            <header className="p-6 border-b-2 border-neutral-800 flex justify-between items-center bg-gradient-to-r from-[#1c1d26] to-[#16171d]">
+                    <div className="fixed inset-0 z-[999] bg-neutral-950/90 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
+                        <div className="w-full max-w-2xl bg-neutral-900 border border-white/5 rounded-t-3xl sm:rounded-3xl shadow-[0_0_50px_rgba(0,0,0,0.8)] flex flex-col max-h-[95vh] overflow-hidden">
+                            <header className="p-6 border-b border-white/5 flex justify-between items-center bg-gradient-to-r from-neutral-900 to-neutral-900">
                                 <div>
-                                    <h3 className="text-xl font-black text-white uppercase tracking-tight">Editar Ficha do Aluno</h3>
+                                    <h3 className="text-xl font-bold text-neutral-50 uppercase tracking-tight">Editar Ficha do Aluno</h3>
                                     <p className="text-xs text-emerald-400 font-bold font-mono mt-1">{alunoEditandoPerfil.nome}</p>
                                 </div>
-                                <button type="button" onClick={() => setAlunoEditandoPerfil(null)} className="text-neutral-400 hover:text-white text-xs font-black uppercase bg-neutral-900 border border-neutral-700 px-4 py-2 rounded-xl transition-colors shadow-sm">✕ Fechar</button>
+                                <button type="button" onClick={() => setAlunoEditandoPerfil(null)} className="text-neutral-400 hover:text-neutral-50 text-xs font-bold uppercase bg-neutral-900 border border-white/10 px-4 py-2 rounded-xl transition-colors shadow-sm">✕ Fechar</button>
                             </header>
                             <form onSubmit={atualizarBiometriaAluno} className="flex-1 overflow-y-auto p-6 md:p-8 space-y-6 custom-scrollbar">
 
                                 <div className="grid grid-cols-3 gap-4">
                                     <div className="space-y-1.5">
-                                        <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Peso (kg)</label>
-                                        <input required type="text" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors text-center" value={alunoEditandoPerfil.peso} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, peso: e.target.value })} />
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Peso (kg)</label>
+                                        <input required type="text" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={alunoEditandoPerfil.peso} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, peso: e.target.value })} />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Altura (m)</label>
-                                        <input required type="text" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors text-center" value={alunoEditandoPerfil.altura} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, altura: e.target.value })} />
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Altura (m)</label>
+                                        <input required type="text" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={alunoEditandoPerfil.altura} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, altura: e.target.value })} />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Idade</label>
-                                        <input required type="number" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors text-center" value={alunoEditandoPerfil.idade} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, idade: e.target.value })} />
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Idade</label>
+                                        <input required type="number" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={alunoEditandoPerfil.idade} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, idade: e.target.value })} />
                                     </div>
                                 </div>
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
-                                        <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Gênero</label>
-                                        <select className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.genero} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, genero: e.target.value })}>
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Gênero</label>
+                                        <select className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.genero} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, genero: e.target.value })}>
                                             <option value="Masculino">Masculino</option>
                                             <option value="Feminino">Feminino</option>
                                         </select>
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Objetivo Base</label>
-                                        <select className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.objetivo} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, objetivo: e.target.value })}>
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Objetivo Base</label>
+                                        <select className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.objetivo} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, objetivo: e.target.value })}>
                                             <option value="Emagrecimento">Emagrecimento</option>
                                             <option value="Hipertrofia">Hipertrofia</option>
                                             <option value="Performance">Performance</option>
@@ -2637,127 +2610,127 @@ function App() {
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
-                                        <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Nível de Treino</label>
-                                        <select className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.nivel} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, nivel: e.target.value })}>
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Nível de Treino</label>
+                                        <select className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.nivel} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, nivel: e.target.value })}>
                                             <option value="Iniciante">Iniciante</option>
                                             <option value="Intermediário">Intermediário</option>
                                             <option value="Avançado">Avançado</option>
                                         </select>
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Dias de Treino</label>
-                                        <select className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.diasTreino} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, diasTreino: e.target.value })}>
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Dias de Treino</label>
+                                        <select className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.diasTreino} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, diasTreino: e.target.value })}>
                                             <option value="3">3 Dias</option><option value="4">4 Dias</option><option value="5">5 Dias</option><option value="6">6 Dias</option>
                                         </select>
                                     </div>
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Restrições Alimentares</label>
-                                    <input type="text" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.restricoes || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, restricoes: e.target.value })} placeholder="Nenhuma" />
+                                    <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Restrições Alimentares</label>
+                                    <input type="text" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.restricoes || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, restricoes: e.target.value })} placeholder="Nenhuma" />
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Dores ou Lesões</label>
-                                    <input type="text" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.lesoes || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, lesoes: e.target.value })} placeholder="Nenhuma" />
+                                    <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Dores ou Lesões</label>
+                                    <input type="text" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.lesoes || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, lesoes: e.target.value })} placeholder="Nenhuma" />
                                 </div>
 
                                 {/* ✅ NOVO: horário do treino + recado para a IA */}
                                 <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
                                     <div className="space-y-1.5">
-                                        <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Horário do Treino</label>
-                                        <input type="time" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors [color-scheme:dark]" value={alunoEditandoPerfil.horarioTreino || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, horarioTreino: e.target.value })} />
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Horário do Treino</label>
+                                        <input type="time" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors [color-scheme:dark]" value={alunoEditandoPerfil.horarioTreino || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, horarioTreino: e.target.value })} />
                                     </div>
                                     <div className="space-y-1.5 sm:col-span-2">
-                                        <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Recado para a IA (opcional)</label>
-                                        <input type="text" maxLength={500} className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-4 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors placeholder-neutral-600" value={observacoesIA} onChange={e => setObservacoesIA(e.target.value)} placeholder="Ex: trabalha à noite, leva marmita, não gosta de peixe" />
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Recado para a IA (opcional)</label>
+                                        <input type="text" maxLength={500} className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors placeholder-neutral-600" value={observacoesIA} onChange={e => setObservacoesIA(e.target.value)} placeholder="Ex: trabalha à noite, leva marmita, não gosta de peixe" />
                                     </div>
                                 </div>
 
                                 {/* 🔥 BLOCO DE MEDIDAS E NOVA AVALIAÇÃO DE DOBRAS 🔥 */}
-                                <div className="pt-6 border-t-2 border-neutral-800 mt-6 mb-2">
+                                <div className="pt-6 border-t border-white/5 mt-6 mb-2">
                                     <div className="flex justify-between items-center mb-5">
-                                        <p className="text-sm font-black uppercase tracking-wider text-emerald-400">📏 Perímetros (cm)</p>
-                                        <button type="button" onClick={() => setModalDobrasAberto(true)} className="bg-blue-600 hover:bg-blue-500 text-white text-[10px] font-black px-4 py-2 rounded-lg transition-colors uppercase shadow-sm flex items-center gap-1.5">
+                                        <p className="text-sm font-bold uppercase tracking-wider text-emerald-400">📏 Perímetros (cm)</p>
+                                        <button type="button" onClick={() => setModalDobrasAberto(true)} className="bg-blue-600 hover:bg-blue-500 text-neutral-50 text-xs font-bold px-4 py-2 rounded-lg transition-colors uppercase shadow-sm flex items-center gap-1.5">
                                             <span>✚</span> Protocolo 7 Dobras
                                         </button>
                                     </div>
 
                                     {alunoEditandoPerfil.medidas?.percentualGordura && (
-                                        <div className="mb-5 bg-emerald-500/10 border-2 border-emerald-500/30 rounded-xl p-4 flex justify-between items-center shadow-inner">
-                                            <span className="text-xs font-black uppercase text-emerald-400">Percentual de Gordura Atual:</span>
-                                            <span className="text-xl font-black text-white">{alunoEditandoPerfil.medidas.percentualGordura}%</span>
+                                        <div className="mb-5 bg-emerald-500/10 border border-emerald-500/30 rounded-xl p-4 flex justify-between items-center ">
+                                            <span className="text-xs font-bold uppercase text-emerald-400">Percentual de Gordura Atual:</span>
+                                            <span className="text-xl font-bold text-neutral-50">{alunoEditandoPerfil.medidas.percentualGordura}%</span>
                                         </div>
                                     )}
 
                                     {/* Tronco */}
                                     <div className="grid grid-cols-2 sm:grid-cols-3 gap-4 mb-4">
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Pescoço</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.pescoco || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), pescoco: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Pescoço</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.pescoco || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), pescoco: e.target.value } })} />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Tórax</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.torax || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), torax: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Tórax</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.torax || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), torax: e.target.value } })} />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Cintura</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.cintura || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), cintura: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Cintura</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.cintura || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), cintura: e.target.value } })} />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Abdômen</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.abdomen || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), abdomen: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Abdômen</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.abdomen || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), abdomen: e.target.value } })} />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Quadril</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.quadril || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), quadril: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Quadril</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.quadril || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), quadril: e.target.value } })} />
                                         </div>
                                     </div>
 
                                     {/* Membros Superiores */}
                                     <div className="grid grid-cols-2 gap-4 mb-4">
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Braço Dir.</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.bracoDir || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), bracoDir: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Braço Dir.</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.bracoDir || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), bracoDir: e.target.value } })} />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Braço Esq.</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.bracoEsq || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), bracoEsq: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Braço Esq.</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.bracoEsq || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), bracoEsq: e.target.value } })} />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Antebraço Dir.</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.antebracoDir || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), antebracoDir: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Antebraço Dir.</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.antebracoDir || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), antebracoDir: e.target.value } })} />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Antebraço Esq.</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.antebracoEsq || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), antebracoEsq: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Antebraço Esq.</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.antebracoEsq || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), antebracoEsq: e.target.value } })} />
                                         </div>
                                     </div>
 
                                     {/* Membros Inferiores */}
                                     <div className="grid grid-cols-2 gap-4">
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Coxa Dir.</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.coxaDir || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), coxaDir: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Coxa Dir.</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.coxaDir || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), coxaDir: e.target.value } })} />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Coxa Esq.</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.coxaEsq || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), coxaEsq: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Coxa Esq.</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.coxaEsq || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), coxaEsq: e.target.value } })} />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Panturrilha Dir.</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.panturrilhaDir || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), panturrilhaDir: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Panturrilha Dir.</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.panturrilhaDir || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), panturrilhaDir: e.target.value } })} />
                                         </div>
                                         <div className="space-y-1.5">
-                                            <label className="text-[11px] font-black uppercase tracking-wider text-neutral-400 ml-1">Panturrilha Esq.</label>
-                                            <input type="number" step="0.1" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500 transition-colors" value={alunoEditandoPerfil.medidas?.panturrilhaEsq || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), panturrilhaEsq: e.target.value } })} />
+                                            <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Panturrilha Esq.</label>
+                                            <input type="number" step="0.1" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.medidas?.panturrilhaEsq || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, medidas: { ...(alunoEditandoPerfil.medidas || {}), panturrilhaEsq: e.target.value } })} />
                                         </div>
                                     </div>
                                 </div>
 
-                                <footer className="pt-6 border-t-2 border-neutral-800 flex flex-col sm:flex-row justify-end gap-4 mt-8">
-                                    <button type="button" onClick={() => setAlunoEditandoPerfil(null)} className="bg-transparent border-2 border-neutral-800 text-neutral-300 px-6 py-4 rounded-xl font-black uppercase text-sm hover:bg-neutral-800 transition-colors">Cancelar</button>
-                                    <button type="submit" disabled={isRecalculando} className="bg-emerald-600 hover:bg-emerald-500 text-white px-8 py-4 rounded-xl font-black uppercase text-sm shadow-[0_10px_25px_rgba(16,185,129,0.3)] transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2">
+                                <footer className="pt-6 border-t border-white/5 flex flex-col sm:flex-row justify-end gap-4 mt-8">
+                                    <button type="button" onClick={() => setAlunoEditandoPerfil(null)} className="bg-transparent border border-white/5 text-neutral-300 px-6 py-4 rounded-xl font-bold uppercase text-sm hover:bg-neutral-800 transition-colors">Cancelar</button>
+                                    <button type="submit" disabled={isRecalculando} className="bg-blue-600 hover:bg-blue-500 text-neutral-50 px-8 py-4 rounded-xl font-bold uppercase text-sm shadow-[0_10px_25px_rgba(16,185,129,0.3)] transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2">
                                         {isRecalculando ? "Salvando..." : "✓ Atualizar na IA"}
                                     </button>
                                 </footer>
@@ -2768,14 +2741,14 @@ function App() {
 
                 {/* MODAL DETALHES DO FEEDBACK (RPE E RESPOSTAS) */}
                 {alunoVerFeedback && (
-                    <div className="fixed inset-0 z-[100] bg-black/80 backdrop-blur-sm flex items-center justify-center p-4" onClick={() => setAlunoVerFeedback(null)}>
-                        <div className="w-full max-w-sm bg-[#16171d] border-2 border-neutral-800 rounded-3xl p-6 relative shadow-2xl" onClick={e => e.stopPropagation()}>
-                            <button onClick={() => setAlunoVerFeedback(null)} className="absolute top-5 right-5 text-neutral-400 hover:text-white font-black bg-neutral-800 w-8 h-8 rounded-lg flex items-center justify-center">✕</button>
+                    <div className="fixed inset-0 z-[100] bg-neutral-950/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setAlunoVerFeedback(null)}>
+                        <div className="w-full max-w-sm bg-neutral-900 border border-white/5 rounded-t-3xl sm:rounded-3xl p-6 relative shadow-2xl" onClick={e => e.stopPropagation()}>
+                            <button onClick={() => setAlunoVerFeedback(null)} className="absolute top-5 right-5 text-neutral-400 hover:text-neutral-50 font-bold bg-neutral-800 w-8 h-8 rounded-lg flex items-center justify-center">✕</button>
 
-                            <div className="flex items-center gap-4 mb-6 border-b border-neutral-800 pb-5">
-                                <div className="w-12 h-12 bg-emerald-500/10 border-2 border-emerald-500/30 rounded-xl flex items-center justify-center text-2xl">📋</div>
+                            <div className="flex items-center gap-4 mb-6 border-b border-white/5 pb-5">
+                                <div className="w-12 h-12 bg-emerald-500/10 border border-emerald-500/30 rounded-xl flex items-center justify-center text-2xl">📋</div>
                                 <div>
-                                    <h3 className="font-black text-white uppercase text-base tracking-tight">Relatório de Treino</h3>
+                                    <h3 className="font-bold text-neutral-50 uppercase text-base tracking-tight">Relatório de Treino</h3>
                                     <p className="text-xs text-emerald-400 font-bold font-mono uppercase mt-1">{alunoVerFeedback.nome}</p>
                                 </div>
                             </div>
@@ -2783,22 +2756,22 @@ function App() {
                             {alunoVerFeedback.checkins && alunoVerFeedback.checkins.length > 0 ? (
                                 <div className="space-y-5 max-h-[60vh] overflow-y-auto pr-2 custom-scrollbar">
                                     {/* ✨ NOVO BLOCO: VISÃO DO PERSONAL PARA AS CARGAS ✨ */}
-                                    <div className="mt-6 border-t-2 border-neutral-800 pt-5">
-                                        <h4 className="text-sm font-black uppercase text-emerald-400 mb-3 flex items-center gap-2">
+                                    <div className="mt-6 border-t border-white/5 pt-5">
+                                        <h4 className="text-sm font-bold uppercase text-emerald-400 mb-3 flex items-center gap-2">
                                             <span className="text-xl">📈</span> Evolução de Cargas
                                         </h4>
                                         <div className="max-h-40 overflow-y-auto custom-scrollbar space-y-2">
                                             {alunoVerFeedback.historicoCargas && alunoVerFeedback.historicoCargas.length > 0 ? (
                                                 // Invertemos o array para mostrar os mais recentes primeiro
                                                 [...alunoVerFeedback.historicoCargas].reverse().map((hist, idx) => (
-                                                    <div key={idx} className="bg-[#0d0e12] border border-neutral-800 p-3 rounded-xl flex justify-between items-center">
+                                                    <div key={idx} className="bg-neutral-800/70 border border-white/5 p-3 rounded-xl flex justify-between items-center">
                                                         <div>
-                                                            <p className="text-xs font-bold text-white uppercase">{hist.exercicio}</p>
-                                                            <p className="text-[10px] text-neutral-500 font-mono mt-1">
+                                                            <p className="text-xs font-bold text-neutral-50 uppercase">{hist.exercicio}</p>
+                                                            <p className="text-xs text-neutral-500 font-mono mt-1">
                                                                 {new Date(hist.data).toLocaleDateString("pt-BR")} • Esforço: {hist.esforco}
                                                             </p>
                                                         </div>
-                                                        <div className="bg-blue-600/20 border border-blue-500/30 px-3 py-1.5 rounded-lg text-blue-400 font-black text-sm shadow-inner">
+                                                        <div className="bg-blue-600/20 border border-blue-500/30 px-3 py-1.5 rounded-lg text-blue-400 font-bold text-sm ">
                                                             {hist.carga} kg
                                                         </div>
                                                     </div>
@@ -2809,27 +2782,27 @@ function App() {
                                         </div>
                                     </div>
                                     {alunoVerFeedback.checkins.slice(0, 3).map((checkin, index) => (
-                                        <div key={index} className="bg-[#0d0e12] border-2 border-neutral-800 p-5 rounded-2xl shadow-inner">
+                                        <div key={index} className="bg-neutral-800/70 border border-white/5 p-5 rounded-2xl ">
                                             <div className="flex justify-between items-center mb-4">
-                                                <span className="text-sm font-black text-white uppercase">{checkin.data} - {checkin.diaSemana}</span>
-                                                {index === 0 && <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-[10px] font-black px-2 py-1 rounded uppercase">Último</span>}
+                                                <span className="text-sm font-bold text-neutral-50 uppercase">{checkin.data} - {checkin.diaSemana}</span>
+                                                {index === 0 && <span className="bg-emerald-500/20 text-emerald-400 border border-emerald-500/30 text-xs font-bold px-2 py-1 rounded uppercase">Último</span>}
                                             </div>
 
                                             {checkin.feedback ? (
                                                 <div className="space-y-4">
                                                     <div className="grid grid-cols-2 gap-3">
-                                                        <div className="bg-[#16171d] p-3 rounded-xl border border-neutral-800/50">
-                                                            <p className="text-[10px] text-neutral-400 font-black uppercase mb-1.5">Intensidade</p>
-                                                            <p className="text-sm font-bold text-white">{checkin.feedback.intensidade}</p>
+                                                        <div className="bg-neutral-900 p-3 rounded-xl border border-white/5">
+                                                            <p className="text-xs text-neutral-400 font-bold uppercase mb-1.5">Intensidade</p>
+                                                            <p className="text-sm font-bold text-neutral-50">{checkin.feedback.intensidade}</p>
                                                         </div>
-                                                        <div className="bg-[#16171d] p-3 rounded-xl border border-neutral-800/50">
-                                                            <p className="text-[10px] text-neutral-400 font-black uppercase mb-1.5">Carga</p>
-                                                            <p className="text-sm font-bold text-white">{checkin.feedback.carga}</p>
+                                                        <div className="bg-neutral-900 p-3 rounded-xl border border-white/5">
+                                                            <p className="text-xs text-neutral-400 font-bold uppercase mb-1.5">Carga</p>
+                                                            <p className="text-sm font-bold text-neutral-50">{checkin.feedback.carga}</p>
                                                         </div>
                                                     </div>
                                                     {checkin.feedback.comentario && (
-                                                        <div className="bg-[#16171d] p-4 rounded-xl border border-neutral-800/50">
-                                                            <p className="text-[10px] text-neutral-400 font-black uppercase mb-1.5">Observações do Aluno</p>
+                                                        <div className="bg-neutral-900 p-4 rounded-xl border border-white/5">
+                                                            <p className="text-xs text-neutral-400 font-bold uppercase mb-1.5">Observações do Aluno</p>
                                                             <p className="text-sm font-bold text-neutral-200 italic">"{checkin.feedback.comentario}"</p>
                                                         </div>
                                                     )}
@@ -2837,16 +2810,16 @@ function App() {
                                                     {/* CAIXA DE RESPOSTA DO PERSONAL */}
                                                     {checkin.respostaPersonal ? (
                                                         <div className="bg-emerald-900/20 p-4 rounded-xl border-l-4 border-emerald-500 mt-4">
-                                                            <p className="text-[10px] text-emerald-400 font-black uppercase mb-1.5">Sua Resposta</p>
+                                                            <p className="text-xs text-emerald-400 font-bold uppercase mb-1.5">Sua Resposta</p>
                                                             <p className="text-sm font-bold text-neutral-200 italic">"{checkin.respostaPersonal}"</p>
                                                         </div>
                                                     ) : (
-                                                        <div className="mt-4 flex flex-col gap-2 border-t border-neutral-800 pt-4">
-                                                            <input type="text" placeholder="Responder feedback..." className="w-full bg-[#16171d] border-2 border-neutral-800 p-3 rounded-xl text-sm font-bold outline-none text-white focus:border-neutral-600 placeholder-neutral-500"
+                                                        <div className="mt-4 flex flex-col gap-2 border-t border-white/5 pt-4">
+                                                            <input type="text" placeholder="Responder feedback..." className="w-full bg-neutral-900 border border-white/5 h-12 px-4 rounded-xl text-sm font-bold outline-none text-neutral-50 focus:border-neutral-600 placeholder-neutral-500"
                                                                 value={respostasFeedback[checkin.data] || ""}
                                                                 onChange={e => setRespostasFeedback({ ...respostasFeedback, [checkin.data]: e.target.value })}
                                                             />
-                                                            <button type="button" onClick={() => enviarRespostaFeedback(alunoVerFeedback.id || alunoVerFeedback._id, checkin.data)} className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black p-3 rounded-xl text-xs uppercase transition-colors shadow-md">Responder Aluno</button>
+                                                            <button type="button" onClick={() => enviarRespostaFeedback(alunoVerFeedback.id || alunoVerFeedback._id, checkin.data)} className="w-full bg-blue-600 hover:bg-blue-500 text-neutral-50 font-bold p-3 rounded-xl text-xs uppercase transition-colors shadow-md">Responder Aluno</button>
                                                         </div>
                                                     )}
                                                 </div>
@@ -2857,8 +2830,8 @@ function App() {
                                     ))}
                                 </div>
                             ) : (
-                                <div className="text-center p-8 bg-[#0d0e12] rounded-2xl border-2 border-neutral-800">
-                                    <p className="text-sm text-neutral-400 uppercase font-black">Nenhum treino registrado ainda.</p>
+                                <div className="text-center p-8 bg-neutral-800/70 rounded-2xl border border-white/5">
+                                    <p className="text-sm text-neutral-400 uppercase font-bold">Nenhum treino registrado ainda.</p>
                                 </div>
                             )}
                         </div>
@@ -2867,31 +2840,31 @@ function App() {
 
                 {/* CALCULADORA DE DOBRAS (ANTROPOMETRIA) */}
                 {modalDobrasAberto && (
-                    <div className="fixed inset-0 z-[1000] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div className="w-full max-w-sm bg-[#16171d] border-2 border-blue-500/40 rounded-3xl p-6 shadow-2xl relative">
-                            <button onClick={() => setModalDobrasAberto(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-white font-black bg-[#0d0e12] border border-neutral-700 w-8 h-8 rounded-lg flex items-center justify-center transition-colors">✕</button>
+                    <div className="fixed inset-0 z-[1000] bg-neutral-950/90 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+                        <div className="w-full max-w-sm bg-neutral-900 border border-blue-500/40 rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl relative">
+                            <button onClick={() => setModalDobrasAberto(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-50 font-bold bg-neutral-800/70 border border-white/10 w-8 h-8 rounded-lg flex items-center justify-center transition-colors">✕</button>
 
-                            <div className="flex items-center gap-4 mb-6 border-b-2 border-neutral-800 pb-4">
-                                <div className="w-12 h-12 bg-blue-500/10 border-2 border-blue-500/30 rounded-xl flex items-center justify-center text-2xl shadow-inner">📏</div>
+                            <div className="flex items-center gap-4 mb-6 border-b border-white/5 pb-4">
+                                <div className="w-12 h-12 bg-blue-500/10 border border-blue-500/30 rounded-xl flex items-center justify-center text-2xl ">📏</div>
                                 <div>
-                                    <h3 className="font-black text-white uppercase text-base tracking-tight">Avaliação Antropométrica</h3>
-                                    <p className="text-[10px] font-bold text-blue-400 font-mono uppercase tracking-widest mt-1">Protocolo 7 Dobras</p>
+                                    <h3 className="font-bold text-neutral-50 uppercase text-base tracking-tight">Avaliação Antropométrica</h3>
+                                    <p className="text-xs font-bold text-blue-400 font-mono uppercase tracking-widest mt-1">Protocolo 7 Dobras</p>
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-4 mb-6">
-                                <div className="space-y-1.5"><label className="text-[11px] font-black uppercase text-neutral-400 block ml-1">Tríceps (mm)</label><input type="number" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-sm font-bold text-white outline-none focus:border-blue-500/70 transition-colors text-center" value={dobrasForm.triceps} onChange={e => setDobrasForm({ ...dobrasForm, triceps: e.target.value })} /></div>
-                                <div className="space-y-1.5"><label className="text-[11px] font-black uppercase text-neutral-400 block ml-1">Tórax (mm)</label><input type="number" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-sm font-bold text-white outline-none focus:border-blue-500/70 transition-colors text-center" value={dobrasForm.torax} onChange={e => setDobrasForm({ ...dobrasForm, torax: e.target.value })} /></div>
-                                <div className="space-y-1.5"><label className="text-[11px] font-black uppercase text-neutral-400 block ml-1">Subescapular</label><input type="number" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-sm font-bold text-white outline-none focus:border-blue-500/70 transition-colors text-center" value={dobrasForm.subescapular} onChange={e => setDobrasForm({ ...dobrasForm, subescapular: e.target.value })} /></div>
-                                <div className="space-y-1.5"><label className="text-[11px] font-black uppercase text-neutral-400 block ml-1">Axilar Média</label><input type="number" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-sm font-bold text-white outline-none focus:border-blue-500/70 transition-colors text-center" value={dobrasForm.axilar} onChange={e => setDobrasForm({ ...dobrasForm, axilar: e.target.value })} /></div>
-                                <div className="space-y-1.5"><label className="text-[11px] font-black uppercase text-neutral-400 block ml-1">Suprailíaca</label><input type="number" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-sm font-bold text-white outline-none focus:border-blue-500/70 transition-colors text-center" value={dobrasForm.iliaca} onChange={e => setDobrasForm({ ...dobrasForm, iliaca: e.target.value })} /></div>
-                                <div className="space-y-1.5"><label className="text-[11px] font-black uppercase text-neutral-400 block ml-1">Abdominal</label><input type="number" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-sm font-bold text-white outline-none focus:border-blue-500/70 transition-colors text-center" value={dobrasForm.abdominal} onChange={e => setDobrasForm({ ...dobrasForm, abdominal: e.target.value })} /></div>
-                                <div className="space-y-1.5"><label className="text-[11px] font-black uppercase text-neutral-400 block ml-1">Coxa (mm)</label><input type="number" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-sm font-bold text-white outline-none focus:border-blue-500/70 transition-colors text-center" value={dobrasForm.coxa} onChange={e => setDobrasForm({ ...dobrasForm, coxa: e.target.value })} /></div>
+                                <div className="space-y-1.5"><label className="text-xs font-bold uppercase text-neutral-400 block ml-1">Tríceps (mm)</label><input type="number" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={dobrasForm.triceps} onChange={e => setDobrasForm({ ...dobrasForm, triceps: e.target.value })} /></div>
+                                <div className="space-y-1.5"><label className="text-xs font-bold uppercase text-neutral-400 block ml-1">Tórax (mm)</label><input type="number" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={dobrasForm.torax} onChange={e => setDobrasForm({ ...dobrasForm, torax: e.target.value })} /></div>
+                                <div className="space-y-1.5"><label className="text-xs font-bold uppercase text-neutral-400 block ml-1">Subescapular</label><input type="number" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={dobrasForm.subescapular} onChange={e => setDobrasForm({ ...dobrasForm, subescapular: e.target.value })} /></div>
+                                <div className="space-y-1.5"><label className="text-xs font-bold uppercase text-neutral-400 block ml-1">Axilar Média</label><input type="number" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={dobrasForm.axilar} onChange={e => setDobrasForm({ ...dobrasForm, axilar: e.target.value })} /></div>
+                                <div className="space-y-1.5"><label className="text-xs font-bold uppercase text-neutral-400 block ml-1">Suprailíaca</label><input type="number" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={dobrasForm.iliaca} onChange={e => setDobrasForm({ ...dobrasForm, iliaca: e.target.value })} /></div>
+                                <div className="space-y-1.5"><label className="text-xs font-bold uppercase text-neutral-400 block ml-1">Abdominal</label><input type="number" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={dobrasForm.abdominal} onChange={e => setDobrasForm({ ...dobrasForm, abdominal: e.target.value })} /></div>
+                                <div className="space-y-1.5"><label className="text-xs font-bold uppercase text-neutral-400 block ml-1">Coxa (mm)</label><input type="number" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={dobrasForm.coxa} onChange={e => setDobrasForm({ ...dobrasForm, coxa: e.target.value })} /></div>
                             </div>
 
                             <div className="flex gap-3">
-                                <button type="button" onClick={() => setModalDobrasAberto(false)} className="w-1/3 bg-transparent border-2 border-neutral-800 hover:bg-neutral-800 text-neutral-300 font-black p-4 rounded-xl text-xs uppercase transition-colors">Cancelar</button>
-                                <button type="button" onClick={calcularDobras} className="w-2/3 bg-blue-600 hover:bg-blue-500 text-white font-black p-4 rounded-xl text-xs uppercase transition-colors shadow-[0_5px_15px_rgba(37,99,235,0.3)]">Calcular BF %</button>
+                                <button type="button" onClick={() => setModalDobrasAberto(false)} className="w-1/3 bg-transparent border border-white/5 hover:bg-neutral-800 text-neutral-300 font-bold p-4 rounded-xl text-xs uppercase transition-colors">Cancelar</button>
+                                <button type="button" onClick={calcularDobras} className="w-2/3 bg-blue-600 hover:bg-blue-500 text-neutral-50 font-bold p-4 rounded-xl text-xs uppercase transition-colors shadow-[0_5px_15px_rgba(37,99,235,0.3)]">Calcular BF %</button>
                             </div>
                         </div>
                     </div>
@@ -2899,71 +2872,71 @@ function App() {
 
                 {/* ✅ TELA DE BLOQUEIO DE PLANOS DA KIWIFY */}
                 {modalPlanosPersonal && (
-                    <div className="fixed inset-0 z-[500] bg-black/90 backdrop-blur-md flex items-center justify-center p-4">
-                        <div className="w-full max-w-md bg-[#16171d] border-2 border-emerald-500/40 p-8 rounded-[2rem] shadow-[0_0_50px_rgba(16,185,129,0.2)] relative text-center">
-                            <button onClick={() => setModalPlanosPersonal(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-white font-black bg-neutral-800 w-8 h-8 rounded-lg">✕</button>
+                    <div className="fixed inset-0 z-[500] bg-neutral-950/90 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
+                        <div className="w-full max-w-md bg-neutral-900 border border-emerald-500/40 p-8 rounded-t-3xl sm:rounded-3xl shadow-[0_0_50px_rgba(16,185,129,0.2)] relative text-center">
+                            <button onClick={() => setModalPlanosPersonal(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-50 font-bold bg-neutral-800 w-8 h-8 rounded-lg">✕</button>
 
                             <span className="text-5xl block mb-4">🔒</span>
-                            <h3 className="text-2xl font-black uppercase tracking-tight text-white mb-2">Limite Atingido</h3>
+                            <h3 className="text-2xl font-bold uppercase tracking-tight text-neutral-50 mb-2">Limite Atingido</h3>
                             <p className="text-neutral-300 font-bold text-sm mb-8">Você já possui {alunosPersonal.length} alunos cadastrados. Ative a licença PRO para ter alunos ilimitados + Inteligência Artificial.</p>
 
                             <div className="grid grid-cols-1 gap-4 mb-6">
-                                <a href={KIWIFY_MENSAL} target="_blank" rel="noopener noreferrer" className="bg-[#0d0e12] border-2 border-neutral-800 hover:border-emerald-500/50 p-5 rounded-2xl flex items-center justify-between transition-all group text-left">
+                                <a href={KIWIFY_MENSAL} target="_blank" rel="noopener noreferrer" className="bg-neutral-800/70 border border-white/5 hover:border-emerald-500/50 p-5 rounded-2xl flex items-center justify-between transition-all group text-left">
                                     <div>
-                                        <p className="text-sm font-black text-white uppercase">Plano Mensal Recorrente</p>
+                                        <p className="text-sm font-bold text-neutral-50 uppercase">Plano Mensal Recorrente</p>
                                         <p className="text-xs font-bold text-neutral-400 mt-1">Cancele quando quiser</p>
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-xl font-black text-emerald-400">R$ 49,90</p>
-                                        <p className="text-[10px] font-bold text-neutral-500 uppercase font-mono">/mês</p>
+                                        <p className="text-xl font-bold text-emerald-400">R$ 49,90</p>
+                                        <p className="text-xs font-bold text-neutral-500 uppercase font-mono">/mês</p>
                                     </div>
                                 </a>
 
-                                <a href={KIWIFY_ANUAL} target="_blank" rel="noopener noreferrer" className="bg-[#0d0e12] border-2 border-emerald-500/50 hover:border-emerald-400 p-6 rounded-2xl flex items-center justify-between transition-all relative text-left group shadow-lg shadow-emerald-500/10">
-                                    <span className="absolute -top-3 right-4 bg-emerald-500 text-black font-black text-[9px] uppercase tracking-widest px-3 py-1 rounded-full shadow-md">Melhor Custo-Benefício</span>
+                                <a href={KIWIFY_ANUAL} target="_blank" rel="noopener noreferrer" className="bg-neutral-800/70 border border-emerald-500/50 hover:border-emerald-400 p-6 rounded-2xl flex items-center justify-between transition-all relative text-left group shadow-lg shadow-emerald-500/10">
+                                    <span className="absolute -top-3 right-4 bg-emerald-500 text-black font-bold text-xs uppercase tracking-widest px-3 py-1 rounded-full shadow-md">Melhor Custo-Benefício</span>
                                     <div>
-                                        <p className="text-sm font-black text-white uppercase">Plano Anual Elite</p>
+                                        <p className="text-sm font-bold text-neutral-50 uppercase">Plano Anual Elite</p>
                                         <p className="text-xs font-bold text-emerald-400 mt-1">Economize mais de 30%</p>
                                     </div>
                                     <div className="text-right">
-                                        <p className="text-2xl font-black text-emerald-400">R$ 399,00</p>
-                                        <p className="text-[10px] font-bold text-neutral-400 uppercase font-mono mt-1">Eq. R$ 33,25/mês</p>
+                                        <p className="text-2xl font-bold text-emerald-400">R$ 399,00</p>
+                                        <p className="text-xs font-bold text-neutral-400 uppercase font-mono mt-1">Eq. R$ 33,25/mês</p>
                                     </div>
                                 </a>
                             </div>
-                            <p className="text-[10px] font-bold text-neutral-500 uppercase font-mono">Liberação automática após o pagamento.</p>
+                            <p className="text-xs font-bold text-neutral-500 uppercase font-mono">Liberação automática após o pagamento.</p>
                         </div>
                     </div>
                 )}
 
                 {/* MODAL DE CADASTRAR NOVO ALUNO */}
                 {modalNovoAluno && (
-                    <div className="fixed inset-0 z-[1000] bg-black/90 backdrop-blur-sm flex items-center justify-center p-4">
-                        <div className="w-full max-w-md bg-[#16171d] border-2 border-emerald-500/40 rounded-3xl p-6 md:p-8 shadow-2xl relative">
-                            <button onClick={() => setModalNovoAluno(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-white font-black bg-[#0d0e12] border border-neutral-700 w-8 h-8 rounded-lg flex items-center justify-center transition-colors">✕</button>
+                    <div className="fixed inset-0 z-[1000] bg-neutral-950/90 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
+                        <div className="w-full max-w-md bg-neutral-900 border border-emerald-500/40 rounded-t-3xl sm:rounded-3xl p-6 md:p-8 shadow-2xl relative">
+                            <button onClick={() => setModalNovoAluno(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-50 font-bold bg-neutral-800/70 border border-white/10 w-8 h-8 rounded-lg flex items-center justify-center transition-colors">✕</button>
 
-                            <div className="mb-6 border-b-2 border-neutral-800 pb-4">
-                                <h3 className="font-black text-white uppercase text-lg tracking-tight flex items-center gap-2">
+                            <div className="mb-6 border-b border-white/5 pb-4">
+                                <h3 className="font-bold text-neutral-50 uppercase text-lg tracking-tight flex items-center gap-2">
                                     <span className="text-2xl">➕</span> Novo Aluno
                                 </h3>
-                                <p className="text-[10px] font-bold text-emerald-400 font-mono uppercase tracking-widest mt-1">Cadastro Rápido</p>
+                                <p className="text-xs font-bold text-emerald-400 font-mono uppercase tracking-widest mt-1">Cadastro Rápido</p>
                             </div>
 
                             {/* 🔥 AQUI ESTÁ A SUA FUNÇÃO QUE SALVA NO BANCO! */}
                             <form onSubmit={cadastrarNovoAluno} className="space-y-4">
                                 <div className="space-y-1.5">
-                                    <label className="text-[11px] font-black uppercase text-neutral-400 block ml-1">Nome do Aluno</label>
-                                    <input required type="text" placeholder="Ex: João Silva" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500/70 transition-colors" value={novoAlunoForm.nome} onChange={e => setNovoAlunoForm({ ...novoAlunoForm, nome: e.target.value })} />
+                                    <label className="text-xs font-bold uppercase text-neutral-400 block ml-1">Nome do Aluno</label>
+                                    <input required type="text" placeholder="Ex: João Silva" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={novoAlunoForm.nome} onChange={e => setNovoAlunoForm({ ...novoAlunoForm, nome: e.target.value })} />
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-[11px] font-black uppercase text-neutral-400 block ml-1">WhatsApp (Apenas Números)</label>
-                                    <input required type="text" placeholder="Ex: 11999999999" className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500/70 transition-colors font-mono" value={novoAlunoForm.whatsapp} onChange={e => setNovoAlunoForm({ ...novoAlunoForm, whatsapp: e.target.value })} />
+                                    <label className="text-xs font-bold uppercase text-neutral-400 block ml-1">WhatsApp (Apenas Números)</label>
+                                    <input required type="text" placeholder="Ex: 11999999999" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors font-mono" value={novoAlunoForm.whatsapp} onChange={e => setNovoAlunoForm({ ...novoAlunoForm, whatsapp: e.target.value })} />
                                 </div>
 
                                 <div className="space-y-1.5">
-                                    <label className="text-[11px] font-black uppercase text-neutral-400 block ml-1">Objetivo Inicial</label>
-                                    <select className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3.5 rounded-xl text-sm font-bold text-white outline-none focus:border-emerald-500/70 transition-colors" value={novoAlunoForm.objetivo} onChange={e => setNovoAlunoForm({ ...novoAlunoForm, objetivo: e.target.value })}>
+                                    <label className="text-xs font-bold uppercase text-neutral-400 block ml-1">Objetivo Inicial</label>
+                                    <select className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={novoAlunoForm.objetivo} onChange={e => setNovoAlunoForm({ ...novoAlunoForm, objetivo: e.target.value })}>
                                         <option value="Emagrecimento">Emagrecimento</option>
                                         <option value="Hipertrofia">Hipertrofia</option>
                                         <option value="Performance">Performance</option>
@@ -2971,8 +2944,8 @@ function App() {
                                 </div>
 
                                 <div className="flex gap-3 pt-4">
-                                    <button type="button" onClick={() => setModalNovoAluno(false)} className="w-1/3 bg-transparent border-2 border-neutral-800 hover:bg-neutral-800 text-neutral-300 font-black p-4 rounded-xl text-xs uppercase transition-colors">Cancelar</button>
-                                    <button type="submit" className="w-2/3 bg-emerald-600 hover:bg-emerald-500 text-white font-black p-4 rounded-xl text-xs uppercase transition-colors shadow-[0_5px_15px_rgba(16,185,129,0.3)] flex justify-center items-center gap-2">
+                                    <button type="button" onClick={() => setModalNovoAluno(false)} className="w-1/3 bg-transparent border border-white/5 hover:bg-neutral-800 text-neutral-300 font-bold p-4 rounded-xl text-xs uppercase transition-colors">Cancelar</button>
+                                    <button type="submit" className="w-2/3 bg-blue-600 hover:bg-blue-500 text-neutral-50 font-bold p-4 rounded-xl text-xs uppercase transition-colors shadow-[0_5px_15px_rgba(16,185,129,0.3)] flex justify-center items-center gap-2">
                                         Salvar Aluno
                                     </button>
                                 </div>
@@ -2991,179 +2964,47 @@ function App() {
     // ✅ PAINEL DO ALUNO
     if (etapa === "aluno") {
         return (
-            <div className="fixed inset-0 bg-[#0d0e12] text-neutral-200 flex flex-col p-6 overflow-y-auto font-sans z-40 custom-scrollbar">
-                <header className="w-full max-w-md mx-auto flex justify-between items-center border-b-2 border-neutral-800 pb-5 mb-6">
-                    <div>
-                        <p className="text-[10px] text-blue-400 font-mono font-black uppercase tracking-wider">Consultoria Privada Treino Fit</p>
-                        <h2 className="text-xl font-black text-white uppercase tracking-tight mt-1 truncate max-w-[200px]">{alunoLogado?.nome}</h2>
-                        <p className="text-xs font-bold text-neutral-400 font-mono mt-1">Objetivo: {alunoLogado?.objetivo}</p>
+            <div className="fixed inset-0 bg-neutral-950 text-neutral-50 flex flex-col px-4 pt-4 overflow-y-auto font-sans z-40 custom-scrollbar">
+                {/* CABEÇALHO */}
+                <header className="w-full max-w-md mx-auto flex justify-between items-center gap-3 pb-4">
+                    <div className="min-w-0">
+                        <p className="text-xs text-emerald-400 font-semibold uppercase tracking-wide">Consultoria Privada Treino Fit</p>
+                        <h2 className="text-xl font-bold text-neutral-50 tracking-tight mt-0.5 truncate">{alunoLogado?.nome}</h2>
+                        <p className="text-xs font-medium text-neutral-400 mt-0.5 truncate">Objetivo: {alunoLogado?.objetivo}</p>
                     </div>
-                    <div className="flex gap-2">
-                        <button type="button" onClick={() => setModalAvaliacaoAluno(true)} className="px-4 py-2 bg-blue-600/10 border-2 border-blue-500/30 text-blue-400 hover:bg-blue-600/20 rounded-lg text-xs font-black uppercase tracking-wider transition-colors flex items-center gap-1.5 shadow-sm">
-                            📋 Avaliação
+                    <div className="flex gap-2 shrink-0">
+                        <button type="button" onClick={() => setModalAvaliacaoAluno(true)} aria-label="Avaliação" className="h-12 px-3 bg-neutral-900 border border-white/5 text-neutral-50 hover:bg-neutral-800 rounded-xl text-xs font-semibold uppercase tracking-wide transition-colors flex items-center gap-2 active:scale-95">
+                            <ClipboardList size={18} className="text-emerald-400" /> Avaliação
                         </button>
-                        <button type="button" onClick={sairDoAluno} className="px-4 py-2 bg-red-600/10 border-2 border-red-500/30 rounded-lg text-xs font-black uppercase tracking-wider text-red-500 transition-all duration-200 hover:bg-red-600 hover:text-white shadow-sm">
-                            Sair
+                        <button type="button" onClick={sairDoAluno} aria-label="Sair" title="Sair" className="h-12 px-3 bg-neutral-900 border border-white/5 rounded-xl text-xs font-semibold uppercase tracking-wide text-neutral-400 transition-all duration-200 hover:text-red-400 hover:border-red-500/30 flex items-center justify-center gap-2 active:scale-95">
+                            <LogOut size={18} /> Sair
                         </button>
                     </div>
                 </header>
 
-                <main className="w-full max-w-md mx-auto flex-1 space-y-6 pb-10">
-                    <div className="bg-gradient-to-br from-[#16171d] to-[#0d0e12] border-2 border-neutral-800 p-6 rounded-3xl shadow-xl flex items-center justify-between">
-                        <div><p className="text-xs font-black uppercase tracking-wider text-neutral-400">Check-ins Validados</p><h3 className="text-5xl font-black text-white mt-2">{alunoLogado?.checkins?.length || 0}</h3></div>
-                        <button type="button" onClick={iniciarCheckin} className="bg-blue-600 hover:bg-blue-500 text-white font-black px-5 py-4 rounded-xl text-xs uppercase tracking-wider transition-colors shadow-[0_10px_20px_rgba(37,99,235,0.3)] active:scale-95">Confirmar Treino Hoje</button>
+                <main className="w-full max-w-md mx-auto flex-1 space-y-4 pb-32">
+                    {/* CHECK-INS + AÇÃO PRINCIPAL */}
+                    <div className="bg-neutral-900 border border-white/5 p-5 rounded-3xl flex items-center justify-between gap-4">
+                        <div>
+                            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Check-ins Validados</p>
+                            <h3 className="text-4xl font-bold text-neutral-50 mt-1 tabular-nums">{alunoLogado?.checkins?.length || 0}</h3>
+                        </div>
+                        <button type="button" onClick={iniciarCheckin} className="h-12 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-semibold px-5 rounded-xl text-xs uppercase tracking-wide transition-colors shadow-[0_10px_20px_rgba(16,185,129,0.25)] active:scale-95 flex items-center gap-2">
+                            <Check size={18} /> Confirmar Treino Hoje
+                        </button>
                     </div>
 
                     {alunoLogado?.checkins?.[0]?.respostaPersonal && (
-                        <div className="bg-emerald-500/10 border-l-4 border-emerald-500 p-5 rounded-r-2xl rounded-l-md shadow-xl mt-5">
-                            <p className="text-xs font-black uppercase tracking-wider text-emerald-400 mb-2">💬 Mensagem do seu Treinador</p>
-                            <p className="text-sm font-bold text-neutral-200 italic">"{alunoLogado.checkins[0].respostaPersonal}"</p>
+                        <div className="bg-emerald-500/10 border border-emerald-500/20 border-l-4 border-l-emerald-500 p-4 rounded-2xl">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400 mb-1">💬 Mensagem do seu Treinador</p>
+                            <p className="text-sm font-medium text-neutral-200">"{alunoLogado.checkins[0].respostaPersonal}"</p>
                         </div>
                     )}
 
-
-                    {alunoLogado?.metaAgua && (
-                        <div className="bg-blue-600/10 border-2 border-blue-500/30 p-5 rounded-2xl shadow-xl flex flex-col mt-5">
-                            <div className="flex items-center justify-between mb-4">
-                                <div>
-                                    <p className="text-xs font-black uppercase tracking-wider text-blue-400 flex items-center gap-1.5"><span className="text-lg">💧</span> Hidratação Inteligente</p>
-                                    <h3 className="text-2xl font-black text-white mt-2">{alunoLogado.metaAgua}</h3>
-                                </div>
-                                <span className="text-5xl opacity-80 drop-shadow-[0_0_15px_rgba(59,130,246,0.3)]">🚰</span>
-                            </div>
-
-                            {/* ✅ Contador do dia: o servidor divide o que FALTA pelos avisos restantes */}
-                            {aguaHoje && (
-                                <div className="mb-4">
-                                    <div className="flex justify-between items-end mb-1.5">
-                                        <p className="text-xs font-black text-white">Hoje: {litros(aguaHoje.ml)} L <span className="text-neutral-400">de {litros(aguaHoje.meta)} L</span></p>
-                                        <p className="text-[10px] font-black uppercase tracking-wider text-blue-300">
-                                            {aguaHoje.metaBatida ? "🏆 Meta batida!" : `Faltam ${litros(aguaHoje.falta)} L`}
-                                        </p>
-                                    </div>
-                                    <div className="w-full h-3 bg-[#0d0e12] border border-neutral-800 rounded-full overflow-hidden">
-                                        <div className={`h-full rounded-full transition-all duration-500 ${aguaHoje.metaBatida ? "bg-emerald-500" : "bg-blue-500"}`}
-                                            style={{ width: `${Math.min(100, (aguaHoje.ml / (aguaHoje.meta || 1)) * 100)}%` }} />
-                                    </div>
-                                    <div className="grid grid-cols-3 gap-2 mt-3">
-                                        <button type="button" onClick={() => registrarAgua(250)} className="bg-blue-600/20 border-2 border-blue-500/40 text-white font-black py-2.5 rounded-xl text-xs active:scale-95 transition-transform">🥛 +250ml</button>
-                                        <button type="button" onClick={() => registrarAgua(500)} className="bg-blue-600/20 border-2 border-blue-500/40 text-white font-black py-2.5 rounded-xl text-xs active:scale-95 transition-transform">🍶 +500ml</button>
-                                        <button type="button" onClick={() => registrarAgua(-250)} disabled={!aguaHoje.ml} className="bg-[#0d0e12] border-2 border-neutral-700 text-neutral-400 font-black py-2.5 rounded-xl text-[10px] uppercase active:scale-95 transition-transform disabled:opacity-40">↩ Desfazer</button>
-                                    </div>
-                                    <p className="text-[10px] text-neutral-500 font-bold mt-2">Marque sempre que beber. Se você adiantar, os próximos avisos pedem menos; se bater a meta, eles param até amanhã.</p>
-                                </div>
-                            )}
-
-                            {/* Formulário de Configuração das Notificações */}
-                            <div className="border-t-2 border-neutral-800/60 pt-4 mt-1">
-                                <p className="text-xs text-neutral-200 mb-3 uppercase font-black tracking-wide">Configurar Alerta no Celular</p>
-
-                                <div className="grid grid-cols-2 gap-3 mb-4">
-                                    <div className="flex flex-col gap-1">
-                                        <label className="text-[10px] font-black text-neutral-400 uppercase ml-1">Início (Hora)</label>
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            max="23"
-                                            className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-sm font-black text-white outline-none focus:border-blue-500/50 text-center transition-colors"
-                                            value={configAgua.horaInicio}
-                                            onChange={e => setConfigAgua({ ...configAgua, horaInicio: e.target.value })}
-                                        />
-                                    </div>
-                                    <div className="flex flex-col gap-1">
-                                        <label className="text-[10px] font-black text-neutral-400 uppercase ml-1">Fim (Hora)</label>
-                                        <input
-                                            type="number"
-                                            min="0"
-                                            max="23"
-                                            className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-sm font-black text-white outline-none focus:border-blue-500/50 text-center transition-colors"
-                                            value={configAgua.horaFim}
-                                            onChange={e => setConfigAgua({ ...configAgua, horaFim: e.target.value })}
-                                        />
-                                    </div>
-                                    <div className="flex flex-col gap-1">
-                                        <label className="text-[10px] font-black text-neutral-400 uppercase ml-1">Intervalo</label>
-                                        <select
-                                            className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-xs font-black text-white outline-none focus:border-blue-500/50 text-center transition-colors cursor-pointer"
-                                            value={configAgua.intervaloHoras}
-                                            onChange={e => setConfigAgua({ ...configAgua, intervaloHoras: e.target.value })}
-                                        >
-                                            <option value="1">1 em 1h</option>
-                                            <option value="2">2 em 2h</option>
-                                            <option value="3">3 em 3h</option>
-                                        </select>
-                                    </div>
-                                    <div className="flex flex-col gap-1">
-                                        <label className="text-[10px] font-black text-neutral-400 uppercase ml-1">Frequência</label>
-                                        <select
-                                            className="w-full bg-[#0d0e12] border-2 border-neutral-700 p-3 rounded-xl text-xs font-black text-white outline-none focus:border-blue-500/50 text-center transition-colors cursor-pointer"
-                                            value={configAgua.tipoFrequencia}
-                                            onChange={e => setConfigAgua({ ...configAgua, tipoFrequencia: e.target.value })}
-                                        >
-                                            <option value="Diário">Apenas Hoje</option>
-                                            <option value="Mensal">Mensal</option>
-                                            <option value="Definitivo">Fixo</option>
-                                        </select>
-                                    </div>
-                                </div>
-
-                                {(() => {
-                                    const previa = previaLembretes(alunoLogado.metaAgua, configAgua);
-                                    if (!previa) return null;
-                                    return (
-                                        <div className="bg-[#0d0e12] border border-blue-500/20 rounded-xl p-3 mb-3">
-                                            <p className="text-xs font-black text-white">📊 {previa.avisos} avisos de ~{previa.ml}ml para bater {litros(metaAguaEmMl(alunoLogado.metaAgua))} L</p>
-                                            <p className="text-[10px] font-bold text-neutral-400 mt-1">Horários: {previa.lista.join(" · ")}</p>
-                                        </div>
-                                    );
-                                })()}
-
-                                <button
-                                    type="button"
-                                    onClick={() => ativarAlertasAgua()}
-                                    className="w-full bg-blue-600 hover:bg-blue-500 text-white font-black py-3.5 rounded-xl text-xs uppercase tracking-wider transition-colors shadow-md active:scale-95 flex justify-center items-center gap-1.5"
-                                >
-                                    <span>🔔</span> {configAgua.ativo ? "Salvar Horários" : "Ativar Alertas"}
-                                </button>
-                                {configAgua.ativo && (
-                                    <button type="button" onClick={desativarAlertasAgua} className="w-full mt-2 text-[10px] font-black uppercase tracking-wider text-neutral-500 hover:text-white transition-colors py-2">
-                                        Desativar lembretes
-                                    </button>
-                                )}
-                            </div>
-                        </div>
-                    )}
-
-                    {alunoLogado?.dietaPrescrita && alunoLogado.dietaPrescrita.length > 0 && (
-                        <div className="bg-[#16171d] border-2 border-neutral-800 p-6 rounded-3xl shadow-xl space-y-4">
-                            <p className="text-xs font-black uppercase tracking-wider text-blue-400 mb-4 border-b-2 border-neutral-800/60 pb-3 flex items-center gap-2"><span className="text-lg">🍽️</span> Seu Plano Alimentar</p>
-                            <div className="space-y-3">
-                                {alunoLogado.dietaPrescrita.map((ref, idx) => (
-                                    <div key={idx} className="bg-[#0d0e12] border-2 border-neutral-800 p-5 rounded-2xl shadow-inner relative overflow-hidden">
-                                        <div className="absolute left-0 top-0 w-1.5 h-full bg-blue-500/50"></div>
-                                        <p className="text-sm font-black text-white tracking-tight uppercase mb-2 pl-2">{ref.refeicao}</p>
-                                        {/* ✅ Mostra as 3 opções da IA (antes só lia "itens", que ficava vazio) */}
-                                        <ul className="space-y-2 pl-2">
-                                            {opcoesDaRefeicao(ref).map((opcao, i) => (
-                                                <li key={i} className="text-xs font-bold text-neutral-300 leading-relaxed bg-[#16171d] border border-neutral-800 rounded-xl p-3">{opcao}</li>
-                                            ))}
-                                        </ul>
-                                    </div>
-                                ))}
-                            </div>
-                            <div className="mt-6 bg-gradient-to-r from-emerald-900/20 to-blue-900/20 border-2 border-emerald-500/30 p-6 rounded-2xl text-center shadow-lg">
-                                <p className="text-sm font-black uppercase tracking-wider text-emerald-400 mb-2">🛒 Facilite sua Dieta!</p>
-                                <p className="text-xs font-bold text-neutral-300 mb-5 leading-relaxed">Peça as carnes, frutas e verduras do seu plano sem sair de casa e sem perder o foco na semana.</p>
-                                <a href="https://hortilife-praticidade.kyte.site/pt-BR" target="_blank" rel="noopener noreferrer" className="inline-block w-full bg-emerald-600 hover:bg-emerald-500 text-white font-black py-4 px-4 rounded-xl text-xs uppercase tracking-wider transition-colors shadow-[0_10px_20px_rgba(16,185,129,0.3)] active:scale-95">
-                                    👉 Pedir na Hortilife
-                                </a>
-                            </div>
-                        </div>
-                    )}
-
-                    <div className="space-y-5">
-                        <p className="text-xs font-black uppercase tracking-wider text-neutral-300 mb-3">Calendário de Treinos Semanal</p>
-                        <div className="flex gap-2 overflow-x-auto pb-4 scrollbar-none snap-x overscroll-x-contain w-full max-w-full">
+                    {/* CALENDÁRIO + TREINO DO DIA */}
+                    <div className="space-y-3">
+                        <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400">Calendário de Treinos Semanal</p>
+                        <div className="flex gap-2 overflow-x-auto pb-2 scrollbar-none snap-x overscroll-x-contain w-full max-w-full">
                             {DIAS_SEMANA.map((dia) => {
                                 const diaAtualSistema = new Date().toLocaleDateString("pt-BR", { weekday: 'long' });
                                 const ehHoje = diaAtualSistema.toLowerCase().includes(dia.toLowerCase().slice(0, 4));
@@ -3173,11 +3014,11 @@ function App() {
                                         key={dia}
                                         type="button"
                                         onClick={() => setDiaAbaAluno(dia)}
-                                        className={`px-5 py-3 rounded-2xl text-xs font-black uppercase transition-all flex-shrink-0 border-2 snap-center ${ativo
-                                            ? 'bg-blue-600 border-blue-500 text-white shadow-[0_5px_15px_rgba(37,99,235,0.3)] scale-105'
+                                        className={`h-12 min-w-[4rem] px-4 rounded-2xl text-sm font-semibold uppercase transition-all flex-shrink-0 border snap-center active:scale-95 ${ativo
+                                            ? 'bg-emerald-500 border-emerald-500 text-neutral-950'
                                             : ehHoje
-                                                ? 'bg-neutral-900 border-blue-500/50 text-blue-400'
-                                                : 'bg-[#16171d] border-neutral-800 text-neutral-400 hover:bg-neutral-800 hover:text-white hover:border-neutral-700'
+                                                ? 'bg-neutral-900 border-emerald-500/50 text-emerald-400'
+                                                : 'bg-neutral-900 border-white/5 text-neutral-400 hover:bg-neutral-800 hover:text-neutral-50'
                                             }`}
                                     >
                                         {dia.slice(0, 3)} {ehHoje && "•"}
@@ -3190,55 +3031,50 @@ function App() {
                             const rotinaDoDia = alunoLogado?.treinoSemanal?.find(t => t.dia === diaAbaAluno);
                             if (!rotinaDoDia || !rotinaDoDia.exercicios || rotinaDoDia.exercicios.length === 0) {
                                 return (
-                                    <div className="bg-[#16171d] border-2 border-neutral-800 p-10 rounded-3xl text-center shadow-xl mt-2 border-dashed">
-                                        <span className="text-4xl mb-3 block opacity-50">🧘‍♂️</span>
-                                        <p className="text-sm text-neutral-400 font-black uppercase font-mono tracking-wider">Nenhum treino para {diaAbaAluno}.<br />Dia de Descanso!</p>
+                                    <div className="bg-neutral-900 border border-dashed border-white/10 p-8 rounded-3xl text-center">
+                                        <span className="text-4xl mb-3 block opacity-60">🧘‍♂️</span>
+                                        <p className="text-sm text-neutral-400 font-semibold uppercase tracking-wide">Nenhum treino para {diaAbaAluno}.<br />Dia de Descanso!</p>
                                     </div>
                                 );
                             }
 
                             return [
                                 rotinaDoDia.foco ? (
-                                    <div key="foco-do-dia" className="bg-blue-600/10 border-2 border-blue-500/30 px-5 py-3 rounded-2xl mt-2">
-                                        <p className="text-[10px] uppercase font-black tracking-widest text-blue-400">Foco de hoje</p>
-                                        <p className="text-base font-black text-white uppercase">{rotinaDoDia.foco}</p>
+                                    <div key="foco-do-dia" className="bg-emerald-500/10 border border-emerald-500/20 px-5 py-3 rounded-2xl">
+                                        <p className="text-xs uppercase font-semibold tracking-wide text-emerald-400">Foco de hoje</p>
+                                        <p className="text-lg font-bold text-neutral-50 uppercase">{rotinaDoDia.foco}</p>
                                     </div>
                                 ) : null,
                                 ...rotinaDoDia.exercicios.map((ex, i) => {
                                     const chaveUnicaExercicio = `${diaAbaAluno}-${i}`;
                                     const estaconcluido = exerciciosConcluidos.includes(chaveUnicaExercicio);
                                     const todasSeriesFeitas = Array.from({ length: ex.series || 0 }).every((_, sIdx) => seriesFeitas[`${diaAbaAluno}-${i}-s${sIdx + 1}`]);
+                                    const seriesConcluidas = Array.from({ length: ex.series || 0 }).filter((_, sIdx) => seriesFeitas[`${diaAbaAluno}-${i}-s${sIdx + 1}`]).length;
 
                                     return (
-                                        <div key={i} className={`bg-[#16171d] border-2 transition-all rounded-3xl overflow-hidden shadow-xl mt-4 ${estaconcluido || todasSeriesFeitas ? 'border-emerald-500/50 opacity-90 shadow-[0_0_15px_rgba(16,185,129,0.1)]' : 'border-neutral-800'}`}>
+                                        <div key={i} className={`bg-neutral-900 border transition-all rounded-3xl overflow-hidden ${estaconcluido || todasSeriesFeitas ? 'border-emerald-500/50' : 'border-white/5'}`}>
 
                                             {/* CABEÇALHO DO EXERCÍCIO */}
-                                            <div className="p-6 md:p-8 flex flex-col sm:flex-row items-start justify-between gap-5 relative">
-                                                <div className="absolute top-0 right-0 w-16 h-16 bg-gradient-to-bl from-neutral-800 to-transparent rounded-bl-full opacity-30 pointer-events-none"></div>
-                                                <div className="flex-1 w-full">
-                                                    <div className="flex items-center gap-3 mb-2">
-                                                        <span className="text-xs font-black text-neutral-500 bg-[#0d0e12] border border-neutral-800 px-2 py-1 rounded font-mono">{i + 1}</span>
-                                                        <h4 className={`font-black uppercase text-xl tracking-tight text-white ${estaconcluido || todasSeriesFeitas ? 'text-emerald-400' : ''}`}>{ex.nome}</h4>
+                                            <div className="p-4 flex items-start justify-between gap-3">
+                                                <div className="flex-1 min-w-0">
+                                                    <div className="flex items-center gap-3">
+                                                        <span className="shrink-0 w-8 h-8 rounded-lg bg-neutral-800 text-neutral-400 text-sm font-bold flex items-center justify-center tabular-nums">{i + 1}</span>
+                                                        <h4 className={`font-bold text-lg tracking-tight leading-tight ${estaconcluido || todasSeriesFeitas ? 'text-emerald-400' : 'text-neutral-50'}`}>{ex.nome}</h4>
                                                     </div>
 
                                                     <div className="flex flex-wrap items-center gap-2 mt-3">
-                                                        <span className="bg-blue-600/20 border-2 border-blue-500/30 text-blue-400 font-mono text-xs font-black uppercase px-3.5 py-1.5 rounded-lg shadow-inner">{ex.series} Séries × {ex.reps} Reps</span>
-                                                        {ex.descanso && <span className="bg-neutral-800 border-2 border-neutral-700 text-neutral-300 font-mono text-[10px] font-black uppercase px-3 py-1.5 rounded-lg">⏱ {ex.descanso}</span>}
-                                                        <button type="button" onClick={() => abrirExercicioVisual(ex, setModalGifAberto)} className="bg-neutral-800 text-neutral-300 hover:text-white hover:bg-neutral-700 hover:border-neutral-500 text-[10px] font-black px-4 py-2 rounded-lg transition-colors uppercase border-2 border-neutral-700 shadow-sm flex items-center gap-1.5">
-                                                            <span className="text-sm">▶</span> Ver GIF
-                                                        </button>
+                                                        <span className="bg-emerald-500/15 border border-emerald-500/30 text-emerald-400 text-sm font-bold px-3 py-1.5 rounded-lg tabular-nums">{ex.series} × {ex.reps} <span className="text-xs font-semibold uppercase">Séries × Reps</span></span>
+                                                        {ex.descanso && <span className="bg-neutral-800 text-neutral-300 text-xs font-semibold px-3 py-1.5 rounded-lg flex items-center gap-1 tabular-nums"><Timer size={14} /> {ex.descanso}</span>}
+                                                        <span className="text-xs font-semibold text-neutral-400 tabular-nums ml-auto">{seriesConcluidas}/{ex.series || 0}</span>
                                                     </div>
-                                                    {ex.obs && <p className="text-sm text-neutral-300 font-bold mt-5 bg-[#0d0e12] border-l-4 border-sky-500 p-4 rounded-r-xl font-sans shadow-inner leading-relaxed"><span className="text-sky-400 font-black uppercase text-xs tracking-wider block mb-1">Dica do Coach:</span> {ex.obs}</p>}
                                                 </div>
 
-                                                <button type="button" onClick={() => alternarConclusaoExercicio(chaveUnicaExercicio)} className={`w-12 h-12 rounded-xl border-2 flex items-center justify-center font-black text-xl transition-all flex-shrink-0 self-end sm:self-center mt-2 sm:mt-0 ${estaconcluido || todasSeriesFeitas ? 'bg-emerald-600 border-emerald-500 text-white shadow-[0_0_15px_rgba(16,185,129,0.4)] scale-105' : 'border-neutral-600 bg-[#0d0e12] text-transparent hover:border-neutral-400 hover:bg-neutral-800'}`}>✓</button>
+                                                <button type="button" onClick={() => alternarConclusaoExercicio(chaveUnicaExercicio)} aria-label="Concluir exercício" className={`w-12 h-12 rounded-xl border flex items-center justify-center transition-all flex-shrink-0 active:scale-95 ${estaconcluido || todasSeriesFeitas ? 'bg-emerald-500 border-emerald-400 text-neutral-950' : 'border-white/10 bg-neutral-800 text-neutral-500 hover:text-neutral-50'}`}><Check size={22} /></button>
                                             </div>
 
-                                            {/* GAVETA DE SÉRIES E PROGRESSÃO */}
-                                            <div className="px-6 md:px-8 pb-6 md:pb-8">
-
+                                            <div className="px-4 pb-4">
                                                 {/* BOTÕES DE MARCAR AS SÉRIES */}
-                                                <div className="grid grid-cols-4 gap-3 pt-5 border-t-2 border-neutral-800/60 mt-2">
+                                                <div className="grid grid-cols-4 gap-2">
                                                     {Array.from({ length: ex.series || 0 }).map((_, sIdx) => {
                                                         const numSerie = sIdx + 1;
                                                         const chaveSerie = `${diaAbaAluno}-${i}-s${numSerie}`;
@@ -3249,17 +3085,24 @@ function App() {
                                                                 key={numSerie}
                                                                 type="button"
                                                                 onClick={() => marcarSerie(i, numSerie, ex.series, ex.descanso)}
-                                                                className={`py-4 rounded-xl flex flex-col items-center justify-center transition-all border-2 ${isFeita ? 'bg-emerald-600 border-emerald-500 text-white shadow-[0_5px_15px_rgba(16,185,129,0.3)] scale-105' : 'bg-[#0d0e12] border-neutral-700 text-neutral-400 hover:border-neutral-500 hover:text-white'}`}
+                                                                className={`h-14 rounded-xl flex flex-col items-center justify-center transition-all border active:scale-95 ${isFeita ? 'bg-emerald-500 border-emerald-400 text-neutral-950' : 'bg-neutral-800 border-white/5 text-neutral-300 hover:border-white/20 hover:text-neutral-50'}`}
                                                             >
-                                                                <span className="text-[10px] font-black uppercase tracking-widest mb-1.5 opacity-80">Série {numSerie}</span>
-                                                                <span className="text-xl font-black">{isFeita ? '✓' : '⬜'}</span>
+                                                                <span className="text-xs font-semibold uppercase tracking-wide opacity-80">Série {numSerie}</span>
+                                                                {isFeita ? <Check size={18} /> : <span className="text-base font-bold tabular-nums">{numSerie}</span>}
                                                             </button>
                                                         );
                                                     })}
                                                 </div>
 
-                                                {/* 🚀 O BLOCO DE PROGRESSÃO DE CARGA FINAL E CONECTADO 🚀 */}
-                                                <div className="mt-6 border-t-2 border-neutral-800/60 pt-6">
+                                                {/* VÍDEO DE EXECUÇÃO */}
+                                                <button type="button" onClick={() => abrirExercicioVisual(ex, setModalGifAberto)} className="mt-3 w-full h-12 bg-neutral-800 hover:bg-neutral-700 border border-white/5 text-neutral-50 text-sm font-semibold rounded-xl transition-colors uppercase tracking-wide flex items-center justify-center gap-2 active:scale-95">
+                                                    <Play size={16} className="text-emerald-400" /> Ver GIF
+                                                </button>
+
+                                                {ex.obs && <p className="text-sm text-neutral-300 font-medium mt-3 bg-neutral-800/60 border-l-4 border-emerald-500 p-3 rounded-r-xl leading-relaxed"><span className="text-emerald-400 font-semibold uppercase text-xs tracking-wide block mb-1">Dica do Coach:</span> {ex.obs}</p>}
+
+                                                {/* PROGRESSÃO DE CARGA */}
+                                                <div className="mt-3">
                                                     {(() => {
                                                         // Busca no histórico do aluno se ele já fez esse exercício antes
                                                         const historicoDoExercicio = alunoLogado?.historicoCargas?.filter(h => h.exercicio === ex.nome) || [];
@@ -3285,14 +3128,165 @@ function App() {
                         })()}
                     </div>
 
-                    {timerAtivo && timerDescanso > 0 && (
-                        <div className="fixed bottom-8 left-1/2 -translate-x-1/2 bg-blue-600 border-2 border-blue-400 text-white px-8 py-4 rounded-2xl shadow-[0_15px_50px_rgba(37,99,235,0.6)] flex items-center gap-5 z-50 animate-bounce">
-                            <span className="text-4xl drop-shadow-md">⏱️</span>
-                            <div>
-                                <p className="text-xs uppercase tracking-widest font-black opacity-90 leading-none mb-1">Descanso</p>
-                                <p className="text-3xl font-black font-mono leading-none">{timerDescanso}s</p>
+                    {/* HIDRATAÇÃO */}
+                    {alunoLogado?.metaAgua && (
+                        <div className="bg-neutral-900 border border-white/5 p-4 rounded-3xl flex flex-col">
+                            <div className="flex items-center justify-between mb-3">
+                                <div>
+                                    <p className="text-xs font-semibold uppercase tracking-wide text-blue-400 flex items-center gap-1.5"><Droplets size={16} /> Hidratação Inteligente</p>
+                                    <h3 className="text-2xl font-bold text-neutral-50 mt-1">{alunoLogado.metaAgua}</h3>
+                                </div>
+                                <span className="text-4xl opacity-80">🚰</span>
                             </div>
-                            <button type="button" onClick={() => setTimerAtivo(false)} className="ml-4 bg-white/20 hover:bg-white/40 rounded-xl w-10 h-10 flex items-center justify-center text-sm font-black transition-colors border border-white/30">✕</button>
+
+                            {/* ✅ Contador do dia: o servidor divide o que FALTA pelos avisos restantes */}
+                            {aguaHoje && (
+                                <div className="mb-3">
+                                    <div className="flex justify-between items-end mb-1.5">
+                                        <p className="text-sm font-semibold text-neutral-50 tabular-nums">Hoje: {litros(aguaHoje.ml)} L <span className="text-neutral-400 font-medium">de {litros(aguaHoje.meta)} L</span></p>
+                                        <p className="text-xs font-semibold uppercase tracking-wide text-blue-300 tabular-nums">
+                                            {aguaHoje.metaBatida ? "🏆 Meta batida!" : `Faltam ${litros(aguaHoje.falta)} L`}
+                                        </p>
+                                    </div>
+                                    <div className="w-full h-3 bg-neutral-800 rounded-full overflow-hidden">
+                                        <div className={`h-full rounded-full transition-all duration-500 ${aguaHoje.metaBatida ? "bg-emerald-500" : "bg-blue-500"}`}
+                                            style={{ width: `${Math.min(100, (aguaHoje.ml / (aguaHoje.meta || 1)) * 100)}%` }} />
+                                    </div>
+                                    <div className="grid grid-cols-3 gap-2 mt-3">
+                                        <button type="button" onClick={() => registrarAgua(250)} className="h-12 bg-blue-500/15 border border-blue-500/30 text-neutral-50 font-semibold rounded-xl text-sm active:scale-95 transition-transform">🥛 +250ml</button>
+                                        <button type="button" onClick={() => registrarAgua(500)} className="h-12 bg-blue-500/15 border border-blue-500/30 text-neutral-50 font-semibold rounded-xl text-sm active:scale-95 transition-transform">🍶 +500ml</button>
+                                        <button type="button" onClick={() => registrarAgua(-250)} disabled={!aguaHoje.ml} className="h-12 bg-neutral-800 border border-white/5 text-neutral-400 font-semibold rounded-xl text-xs uppercase active:scale-95 transition-transform disabled:opacity-40">↩ Desfazer</button>
+                                    </div>
+                                    <p className="text-xs text-neutral-500 font-medium mt-2">Marque sempre que beber. Se você adiantar, os próximos avisos pedem menos; se bater a meta, eles param até amanhã.</p>
+                                </div>
+                            )}
+
+                            {/* Formulário de Configuração das Notificações */}
+                            <details className="border-t border-white/5 pt-3 group/lembretes">
+                                <summary className="cursor-pointer list-none flex items-center justify-between h-12 text-sm font-semibold text-neutral-50 uppercase tracking-wide">
+                                    <span className="flex items-center gap-2"><Bell size={16} className="text-blue-400" /> Configurar Alerta no Celular</span>
+                                    <ChevronRight size={16} className="text-neutral-400 transition-transform group-open/lembretes:rotate-90" />
+                                </summary>
+
+                                <div className="grid grid-cols-2 gap-3 mb-4 mt-2">
+                                    <div className="flex flex-col gap-1">
+                                        <label className="text-xs font-semibold text-neutral-400 uppercase ml-1">Início (Hora)</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="23"
+                                            className="w-full h-12 bg-neutral-800 border border-white/5 px-3 rounded-xl text-base font-bold tabular-nums text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 text-center transition-colors"
+                                            value={configAgua.horaInicio}
+                                            onChange={e => setConfigAgua({ ...configAgua, horaInicio: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <label className="text-xs font-semibold text-neutral-400 uppercase ml-1">Fim (Hora)</label>
+                                        <input
+                                            type="number"
+                                            min="0"
+                                            max="23"
+                                            className="w-full h-12 bg-neutral-800 border border-white/5 px-3 rounded-xl text-base font-bold tabular-nums text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 text-center transition-colors"
+                                            value={configAgua.horaFim}
+                                            onChange={e => setConfigAgua({ ...configAgua, horaFim: e.target.value })}
+                                        />
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <label className="text-xs font-semibold text-neutral-400 uppercase ml-1">Intervalo</label>
+                                        <select
+                                            className="w-full h-12 bg-neutral-800 border border-white/5 px-3 rounded-xl text-sm font-semibold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 text-center transition-colors cursor-pointer"
+                                            value={configAgua.intervaloHoras}
+                                            onChange={e => setConfigAgua({ ...configAgua, intervaloHoras: e.target.value })}
+                                        >
+                                            <option value="1">1 em 1h</option>
+                                            <option value="2">2 em 2h</option>
+                                            <option value="3">3 em 3h</option>
+                                        </select>
+                                    </div>
+                                    <div className="flex flex-col gap-1">
+                                        <label className="text-xs font-semibold text-neutral-400 uppercase ml-1">Frequência</label>
+                                        <select
+                                            className="w-full h-12 bg-neutral-800 border border-white/5 px-3 rounded-xl text-sm font-semibold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 text-center transition-colors cursor-pointer"
+                                            value={configAgua.tipoFrequencia}
+                                            onChange={e => setConfigAgua({ ...configAgua, tipoFrequencia: e.target.value })}
+                                        >
+                                            <option value="Diário">Apenas Hoje</option>
+                                            <option value="Mensal">Mensal</option>
+                                            <option value="Definitivo">Fixo</option>
+                                        </select>
+                                    </div>
+                                </div>
+
+                                {(() => {
+                                    const previa = previaLembretes(alunoLogado.metaAgua, configAgua);
+                                    if (!previa) return null;
+                                    return (
+                                        <div className="bg-neutral-800/60 border border-blue-500/20 rounded-xl p-3 mb-3">
+                                            <p className="text-sm font-semibold text-neutral-50 tabular-nums">📊 {previa.avisos} avisos de ~{previa.ml}ml para bater {litros(metaAguaEmMl(alunoLogado.metaAgua))} L</p>
+                                            <p className="text-xs font-medium text-neutral-400 mt-1 tabular-nums">Horários: {previa.lista.join(" · ")}</p>
+                                        </div>
+                                    );
+                                })()}
+
+                                <button
+                                    type="button"
+                                    onClick={() => ativarAlertasAgua()}
+                                    className="w-full h-12 bg-blue-600 hover:bg-blue-500 text-white font-semibold rounded-xl text-sm uppercase tracking-wide transition-colors active:scale-95 flex justify-center items-center gap-2"
+                                >
+                                    <span>🔔</span> {configAgua.ativo ? "Salvar Horários" : "Ativar Alertas"}
+                                </button>
+                                {configAgua.ativo && (
+                                    <button type="button" onClick={desativarAlertasAgua} className="w-full mt-1 h-12 text-xs font-semibold uppercase tracking-wide text-neutral-500 hover:text-neutral-50 transition-colors">
+                                        Desativar lembretes
+                                    </button>
+                                )}
+                            </details>
+                        </div>
+                    )}
+
+                    {/* DIETA */}
+                    {alunoLogado?.dietaPrescrita && alunoLogado.dietaPrescrita.length > 0 && (
+                        <div className="bg-neutral-900 border border-white/5 p-4 rounded-3xl space-y-3">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-emerald-400 flex items-center gap-2"><Utensils size={16} /> Seu Plano Alimentar</p>
+                            <div className="space-y-2">
+                                {alunoLogado.dietaPrescrita.map((ref, idx) => (
+                                    <details key={idx} open={idx === 0} className="bg-neutral-800/60 border border-white/5 rounded-2xl group/refeicao">
+                                        <summary className="cursor-pointer list-none min-h-12 px-4 flex items-center justify-between">
+                                            <p className="text-sm font-bold text-neutral-50 uppercase tracking-tight">{ref.refeicao}</p>
+                                            <ChevronRight size={16} className="text-neutral-400 transition-transform group-open/refeicao:rotate-90" />
+                                        </summary>
+                                        {/* ✅ Mostra as 3 opções da IA (antes só lia "itens", que ficava vazio) */}
+                                        <ul className="space-y-2 px-3 pb-3">
+                                            {opcoesDaRefeicao(ref).map((opcao, i) => (
+                                                <li key={i} className="text-sm font-medium text-neutral-300 leading-relaxed bg-neutral-900 border border-white/5 rounded-xl p-3">{opcao}</li>
+                                            ))}
+                                        </ul>
+                                    </details>
+                                ))}
+                            </div>
+                            <div className="bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-2xl text-center">
+                                <p className="text-sm font-semibold uppercase tracking-wide text-emerald-400 mb-1 flex items-center justify-center gap-2"><ShoppingBasket size={16} /> Facilite sua Dieta!</p>
+                                <p className="text-sm font-medium text-neutral-300 mb-3 leading-relaxed">Peça as carnes, frutas e verduras do seu plano sem sair de casa e sem perder o foco na semana.</p>
+                                <a href="https://hortilife-praticidade.kyte.site/pt-BR" target="_blank" rel="noopener noreferrer" className="w-full h-12 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 font-semibold rounded-xl text-sm uppercase tracking-wide transition-colors active:scale-95 flex items-center justify-center">
+                                    👉 Pedir na Hortilife
+                                </a>
+                            </div>
+                        </div>
+                    )}
+
+                    {/* CRONÔMETRO DE DESCANSO */}
+                    {timerDescanso > 0 && (
+                        <div className="fixed bottom-4 inset-x-4 max-w-md mx-auto bg-neutral-900 border border-emerald-500/40 text-neutral-50 p-3 rounded-3xl shadow-[0_15px_50px_rgba(0,0,0,0.6)] flex items-center gap-3 z-50">
+                            <div className="pl-2 min-w-[5.5rem]">
+                                <p className="text-xs uppercase tracking-wide font-semibold text-emerald-400 leading-none mb-1 flex items-center gap-1"><Timer size={14} /> Descanso</p>
+                                <p className="text-3xl font-bold tabular-nums leading-none">{timerDescanso}s</p>
+                            </div>
+                            <div className="flex-1 flex items-center justify-end gap-2">
+                                <button type="button" onClick={() => setTimerDescanso((prev) => Math.max(prev - 15, 0))} aria-label="Reduzir 15 segundos" className="h-12 w-12 bg-neutral-800 hover:bg-neutral-700 rounded-xl text-xs font-bold tabular-nums active:scale-95 transition-all">-15</button>
+                                <button type="button" onClick={() => setTimerAtivo(!timerAtivo)} aria-label={timerAtivo ? "Pausar" : "Retomar"} className="h-12 w-12 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 rounded-xl flex items-center justify-center active:scale-95 transition-all">{timerAtivo ? <Pause size={20} /> : <Play size={20} />}</button>
+                                <button type="button" onClick={() => setTimerDescanso((prev) => prev + 15)} aria-label="Adicionar 15 segundos" className="h-12 w-12 bg-neutral-800 hover:bg-neutral-700 rounded-xl text-xs font-bold tabular-nums active:scale-95 transition-all">+15</button>
+                                <button type="button" onClick={() => { setTimerAtivo(false); setTimerDescanso(0); }} aria-label="Fechar cronômetro" className="h-12 w-12 bg-neutral-800 hover:bg-red-500/20 hover:text-red-400 rounded-xl flex items-center justify-center active:scale-95 transition-all"><X size={18} /></button>
+                            </div>
                         </div>
                     )}
 
