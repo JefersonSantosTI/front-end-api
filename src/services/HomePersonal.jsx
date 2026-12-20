@@ -10,7 +10,7 @@ export default function HomePersonal({ setEtapa }) {
             {/* HEADER FLUTUANTE */}
             <header className="sticky top-0 z-[60] bg-neutral-950/80 backdrop-blur-xl border-b border-white/5 py-4 px-6 md:px-12 flex justify-between items-center shadow-2xl">
                 <div className="flex items-center gap-2">
-                    <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-700 rounded-xl flex items-center justify-center shadow-[0_0_15px_rgba(16,185,129,0.3)]">
+                    <div className="w-10 h-10 bg-gradient-to-br from-blue-500 to-blue-700 rounded-xl flex items-center justify-center shadow-[0_0_15px_rgba(37,99,235,0.3)]">
                         <Dumbbell size={20} className="text-white" />
                     </div>
                     <div className="text-xl md:text-2xl font-bold text-white tracking-tight">
@@ -22,7 +22,7 @@ export default function HomePersonal({ setEtapa }) {
                     <button onClick={() => setEtapa("login_aluno")} className="text-neutral-400 hover:text-white font-bold text-xs md:text-sm transition-colors hidden md:block uppercase tracking-wider">
                         Portal do Aluno
                     </button>
-                    <button onClick={() => setEtapa("login_personal")} className="bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs md:text-sm rounded-xl px-6 h-12 shadow-[0_5px_20px_rgba(16,185,129,0.3)] transition-all uppercase tracking-wider active:scale-95 hidden md:flex items-center gap-2">
+                    <button onClick={() => setEtapa("login_personal")} className="bg-blue-600 hover:bg-blue-500 text-white font-semibold text-xs md:text-sm rounded-xl px-6 h-12 shadow-[0_5px_20px_rgba(37,99,235,0.3)] transition-all uppercase tracking-wider active:scale-95 hidden md:flex items-center gap-2">
                         Acessar Painel <ArrowRight size={16} />
                     </button>
 
@@ -62,7 +62,7 @@ export default function HomePersonal({ setEtapa }) {
                         Esqueça planilhas confusas e mensagens perdidas no WhatsApp. A primeira plataforma de gestão com <strong className="text-white">Inteligência Artificial</strong> que monta treinos, calcula dobras, prescreve dietas e avisa quando seu aluno está prestes a desistir.
                     </p>
                     <div className="flex flex-col sm:flex-row justify-center items-center gap-4">
-                        <button onClick={() => setEtapa("login_personal")} className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-semibold px-10 h-12 rounded-xl uppercase tracking-wide transition-all shadow-[0_10px_30px_rgba(16,185,129,0.3)] hover:shadow-[0_15px_40px_rgba(16,185,129,0.5)] active:scale-95 flex items-center justify-center gap-3">
+                        <button onClick={() => setEtapa("login_personal")} className="w-full sm:w-auto bg-blue-600 hover:bg-blue-500 text-white font-semibold px-10 h-12 rounded-xl uppercase tracking-wide transition-all shadow-[0_10px_30px_rgba(37,99,235,0.3)] hover:shadow-[0_15px_40px_rgba(37,99,235,0.5)] active:scale-95 flex items-center justify-center gap-3">
                             <ShieldCheck size={20} /> Testar Gratuitamente
                         </button>
                     </div>
@@ -194,7 +194,7 @@ export default function HomePersonal({ setEtapa }) {
 
             {/* SEÇÃO 4: MARKETING VIRAL (Insta Share) */}
             <section className="py-24 px-6 relative overflow-hidden">
-                <div className="max-w-5xl mx-auto bg-gradient-to-br from-blue-900/40 to-neutral-950 border-2 border-blue-500/30 rounded-[3rem] p-8 md:p-16 flex flex-col md:flex-row items-center gap-12 shadow-[0_20px_60px_rgba(16,185,129,0.15)] relative">
+                <div className="max-w-5xl mx-auto bg-gradient-to-br from-blue-900/40 to-neutral-950 border-2 border-blue-500/30 rounded-[3rem] p-8 md:p-16 flex flex-col md:flex-row items-center gap-12 shadow-[0_20px_60px_rgba(37,99,235,0.15)] relative">
                     <div className="absolute right-0 top-0 w-[500px] h-[500px] bg-blue-500/10 blur-[100px] rounded-full pointer-events-none"></div>
 
                     <div className="flex-1 z-10 text-center md:text-left">
