@@ -140,11 +140,11 @@ export default function GraficoCarga({ historico = [], maxPontos = 12 }) {
 
                 {selecionado && (
                     <div
-                        className="pointer-events-none absolute top-0 -translate-x-1/2 bg-neutral-950 border border-white/10 rounded-lg px-2 py-1 text-center shadow-lg"
+                        className={`pointer-events-none absolute ${y(selecionado.carga) < A / 2 ? 'bottom-7' : 'top-0'} -translate-x-1/2 bg-neutral-950 border border-white/10 rounded-lg px-2 py-1 text-center shadow-lg`}
                         style={{ left: `${Math.min(Math.max((x(ativo) / L) * 100, 14), 86)}%` }}
                     >
                         <p className="text-neutral-50 text-xs font-bold tabular-nums">{formatarKg(selecionado.carga)}</p>
-                        <p className="text-neutral-500 text-[10px]">
+                        <p className="text-neutral-500 text-[10px] whitespace-nowrap">
                             {dataCurta(selecionado.data)}{selecionado.esforco ? ` • ${NOME_ESFORCO[selecionado.esforco] || selecionado.esforco}` : ''}
                         </p>
                     </div>
