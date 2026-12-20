@@ -45,6 +45,19 @@
         document.head.appendChild(titulo);
       })();
     </script>
+    <!--
+      ✅ APP INSTALADO NA TELA DE INÍCIO (iPhone/Android)
+      Marca o <html> com a classe "app-instalado" antes do React carregar.
+      O index.css usa essa classe para afastar o conteúdo da barra de status
+      (relógio, bateria, ilha) e da barra de gestos lá embaixo.
+    -->
+    <script>
+      (function () {
+        var instalado = window.navigator.standalone === true ||
+          (window.matchMedia && window.matchMedia("(display-mode: standalone)").matches);
+        if (instalado) document.documentElement.classList.add("app-instalado");
+      })();
+    </script>
   </head>
 
   <body class="bg-gray-950">
