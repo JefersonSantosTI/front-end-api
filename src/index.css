@@ -1,1 +1,27 @@
 @import "tailwindcss";
+
+/* Animação usada no onboarding de notificação (classe animate-fade-in).
+   O Tailwind 4 não tem essa animação pronta, então ela é criada aqui. */
+@theme {
+  --animate-fade-in: fade-in 0.3s ease-out both;
+
+  @keyframes fade-in {
+    from { opacity: 0; transform: translateY(6px); }
+    to { opacity: 1; transform: translateY(0); }
+  }
+}
+
+@layer base {
+  /* Contorno visível quando a pessoa navega pelo teclado (Tab).
+     Não aparece no toque nem no clique do mouse.
+     :where() deixa a especificidade zero, então qualquer focus-visible:ring-*
+     ou estilo próprio (como o .reativo) continua valendo por cima. */
+  :where(button, a[href], summary, [role="button"], select, input[type="checkbox"], input[type="radio"]):focus-visible {
+    outline: 2px solid var(--color-emerald-400);
+    outline-offset: 2px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-fade-in { animation: none; }
+}
