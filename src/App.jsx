@@ -2560,7 +2560,7 @@ function App() {
                                     </div>
                                 </div>
 
-                                <footer className="pt-6 border-t border-white/5 flex gap-4 justify-end text-sm font-bold"><button type="button" onClick={() => setAlunoEmEdicao(null)} className="bg-transparent border border-white/5 text-neutral-300 p-4 rounded-xl uppercase tracking-wider hover:bg-neutral-800 transition-colors">Cancelar</button><button type="submit" className="bg-blue-600 hover:bg-blue-500 text-neutral-50 p-4 rounded-xl uppercase tracking-wider transition-colors shadow-[0_10px_20px_rgba(16,185,129,0.2)] px-8">Salvar e Enviar para Aluno</button></footer>
+                                <footer className="pt-6 border-t border-white/5 flex gap-4 justify-end text-sm font-bold"><button type="button" onClick={() => setAlunoEmEdicao(null)} className="bg-transparent border border-white/5 text-neutral-300 p-4 rounded-xl uppercase tracking-wider hover:bg-neutral-800 transition-colors">Cancelar</button><button type="submit" className="bg-blue-600 hover:bg-blue-500 text-neutral-50 p-4 rounded-xl uppercase tracking-wider transition-colors shadow-[0_10px_20px_rgba(37,99,235,0.2)] px-8">Salvar e Enviar para Aluno</button></footer>
                             </form>
                         </div>
                     </div>
@@ -2734,7 +2734,7 @@ function App() {
 
                                 <footer className="pt-6 border-t border-white/5 flex flex-col sm:flex-row justify-end gap-4 mt-8">
                                     <button type="button" onClick={() => setAlunoEditandoPerfil(null)} className="bg-transparent border border-white/5 text-neutral-300 px-6 py-4 rounded-xl font-bold uppercase text-sm hover:bg-neutral-800 transition-colors">Cancelar</button>
-                                    <button type="submit" disabled={isRecalculando} className="bg-blue-600 hover:bg-blue-500 text-neutral-50 px-8 py-4 rounded-xl font-bold uppercase text-sm shadow-[0_10px_25px_rgba(16,185,129,0.3)] transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2">
+                                    <button type="submit" disabled={isRecalculando} className="bg-blue-600 hover:bg-blue-500 text-neutral-50 px-8 py-4 rounded-xl font-bold uppercase text-sm shadow-[0_10px_25px_rgba(37,99,235,0.3)] transition-all active:scale-95 disabled:opacity-50 flex items-center justify-center gap-2">
                                         {isRecalculando ? "Salvando..." : "✓ Atualizar na IA"}
                                     </button>
                                 </footer>
@@ -2949,7 +2949,7 @@ function App() {
 
                                 <div className="flex gap-3 pt-4">
                                     <button type="button" onClick={() => setModalNovoAluno(false)} className="w-1/3 bg-transparent border border-white/5 hover:bg-neutral-800 text-neutral-300 font-bold p-4 rounded-xl text-xs uppercase transition-colors">Cancelar</button>
-                                    <button type="submit" className="w-2/3 bg-blue-600 hover:bg-blue-500 text-neutral-50 font-bold p-4 rounded-xl text-xs uppercase transition-colors shadow-[0_5px_15px_rgba(16,185,129,0.3)] flex justify-center items-center gap-2">
+                                    <button type="submit" className="w-2/3 bg-blue-600 hover:bg-blue-500 text-neutral-50 font-bold p-4 rounded-xl text-xs uppercase transition-colors shadow-[0_5px_15px_rgba(37,99,235,0.3)] flex justify-center items-center gap-2">
                                         Salvar Aluno
                                     </button>
                                 </div>
