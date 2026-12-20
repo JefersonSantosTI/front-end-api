@@ -494,6 +494,9 @@ function App() {
     const verificandoRef = useRef(false);
     const KIWIFY_MENSAL = "https://pay.kiwify.com.br/O5ggnzX";
     const KIWIFY_ANUAL = "https://pay.kiwify.com.br/vbvKtGY";
+    // ✅ Manda o ID do personal no link (?sck=ID): se ele pagar com um e-mail
+    // diferente do Google, o servidor ainda acha a conta certa e libera a licença
+    const linkKiwifyPersonal = (link) => personalLogado?._id ? `${link}?sck=${encodeURIComponent(personalLogado._id)}` : link;
 
     // =========================================================================
     // ✅ NOVO EFFECT DO ONBOARDING (Aparece ao entrar como aluno)
@@ -1148,6 +1151,45 @@ function App() {
         };
         // eslint-disable-next-line react-hooks/exhaustive-deps
     }, [alunoLogado?._id, alunoLogado?.id]);
+
+    // =========================================================================
+    // ✅ LICENÇA PRO DO PERSONAL SEMPRE ATUALIZADA
+    // Antes o painel usava só o que foi salvo no aparelho no login: depois de
+    // pagar na Kiwify continuava em "Modo Teste" até sair e entrar de novo.
+    // Agora relê do servidor ao abrir o painel, ao voltar para o app e, com a
+    // tela de planos aberta, a cada 8 segundos (fecha sozinha quando liberar).
+    // =========================================================================
+    const atualizarLicencaPersonal = useCallback(async () => {
+        const atual = personalLogado;
+        if (!atual?.email || !atual?.googleId) return;
+        try {
+            const response = await fetch(`${API_URL}/personal/auth`, {
+                method: 'POST', headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ nome: atual.nome, email: atual.email, googleId: atual.googleId, foto: atual.foto })
+            });
+            if (!response.ok) return;
+            const data = await response.json();
+            if (!data || data.requerCref || !data._id) return;
+            if (data.assinaturaAtiva !== atual.assinaturaAtiva || data.assinaturaExpiraEm !== atual.assinaturaExpiraEm) {
+                setPersonalLogado(data);
+                localStorage.setItem("treino_fit_personal", JSON.stringify(data));
+            }
+            if (data.assinaturaAtiva) setModalPlanosPersonal(false);
+        } catch (err) { console.error("Erro ao atualizar licença do personal:", err); }
+    }, [personalLogado]);
+
+    useEffect(() => {
+        if (etapa !== "personal") return;
+        atualizarLicencaPersonal();
+        const aoVoltar = () => { if (document.visibilityState === "visible") atualizarLicencaPersonal(); };
+        document.addEventListener("visibilitychange", aoVoltar);
+        const timer = modalPlanosPersonal ? setInterval(atualizarLicencaPersonal, 8000) : null;
+        return () => {
+            document.removeEventListener("visibilitychange", aoVoltar);
+            if (timer) clearInterval(timer);
+        };
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [etapa, modalPlanosPersonal, personalLogado?._id]);
 
     // =========================================================================
     // 💧 ATIVA O LEMBRETE DE ÁGUA (Web Push)
@@ -3146,7 +3188,7 @@ function App() {
                             <p className="text-neutral-300 font-bold text-sm mb-8">Você já possui {alunosPersonal.length} alunos cadastrados. Ative a licença PRO para ter alunos ilimitados + Inteligência Artificial.</p>
 
                             <div className="grid grid-cols-1 gap-4 mb-6">
-                                <a href={KIWIFY_MENSAL} target="_blank" rel="noopener noreferrer" className="bg-neutral-800/70 border border-white/5 hover:border-emerald-500/50 p-5 rounded-2xl flex items-center justify-between transition-all group text-left">
+                                <a href={linkKiwifyPersonal(KIWIFY_MENSAL)} target="_blank" rel="noopener noreferrer" className="bg-neutral-800/70 border border-white/5 hover:border-emerald-500/50 p-5 rounded-2xl flex items-center justify-between transition-all group text-left">
                                     <div>
                                         <p className="text-sm font-bold text-neutral-50 uppercase">Plano Mensal Recorrente</p>
                                         <p className="text-xs font-bold text-neutral-400 mt-1">Cancele quando quiser</p>
@@ -3157,7 +3199,7 @@ function App() {
                                     </div>
                                 </a>
 
-                                <a href={KIWIFY_ANUAL} target="_blank" rel="noopener noreferrer" className="bg-neutral-800/70 border border-emerald-500/50 hover:border-emerald-400 p-6 rounded-2xl flex items-center justify-between transition-all relative text-left group shadow-lg shadow-emerald-500/10">
+                                <a href={linkKiwifyPersonal(KIWIFY_ANUAL)} target="_blank" rel="noopener noreferrer" className="bg-neutral-800/70 border border-emerald-500/50 hover:border-emerald-400 p-6 rounded-2xl flex items-center justify-between transition-all relative text-left group shadow-lg shadow-emerald-500/10">
                                     <span className="absolute -top-3 right-4 bg-emerald-500 text-black font-bold text-xs uppercase tracking-widest px-3 py-1 rounded-full shadow-md">Melhor Custo-Benefício</span>
                                     <div>
                                         <p className="text-sm font-bold text-neutral-50 uppercase">Plano Anual Elite</p>
