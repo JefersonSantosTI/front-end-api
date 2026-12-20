@@ -1,5 +1,6 @@
 import { useState } from 'react';
 import { sugerirCarga } from './components/sugestaoCarga';
+import GraficoCarga from './components/GraficoCarga';
 
 // ✅ ADICIONAMOS O 'alunoId' AQUI NAS PROPS
 // ✅ ADICIONAMOS A API_URL AQUI NAS PROPS!
@@ -12,6 +13,8 @@ export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alun
     const [registrosSessao, setRegistrosSessao] = useState([]);
     // 💡 Sugestão que o aluno dispensou (guarda o texto para não mostrar de novo a mesma)
     const [sugestaoDispensada, setSugestaoDispensada] = useState(null);
+    // 📈 Gráfico de evolução (fechado por padrão para o cartão continuar enxuto)
+    const [mostrarGrafico, setMostrarGrafico] = useState(false);
 
     const historicoCompleto = [...(historico || []), ...registrosSessao];
     const sugestao = sugerirCarga(historicoCompleto);
@@ -104,6 +107,21 @@ export default function ControleDeCarga({ exercicioNome, cargaUltimoTreino, alun
             <button onClick={salvarProgresso} disabled={esforco === null} className={`w-full h-12 rounded-xl font-semibold uppercase tracking-wide transition-all active:scale-95 ${salvo ? 'bg-emerald-400 text-neutral-950' : esforco !== null ? 'bg-emerald-500 text-neutral-950 hover:bg-emerald-400' : 'bg-neutral-800 text-neutral-500 cursor-not-allowed'}`}>
                 {salvo ? '✓ Salvo!' : 'Confirmar Série'}
             </button>
+
+            {/* 📈 EVOLUÇÃO DESTE EXERCÍCIO */}
+            {historicoCompleto.length > 0 && (
+                <div className="mt-3 border-t border-white/5 pt-3">
+                    <button type="button" onClick={() => setMostrarGrafico((v) => !v)} aria-expanded={mostrarGrafico} className="w-full h-10 flex items-center justify-between text-neutral-400 hover:text-neutral-200 text-xs font-semibold uppercase tracking-wide">
+                        <span>📈 Ver evolução</span>
+                        <span className={`transition-transform ${mostrarGrafico ? 'rotate-180' : ''}`} aria-hidden="true">▾</span>
+                    </button>
+                    {mostrarGrafico && (
+                        <div className="mt-2 animate-fade-in">
+                            <GraficoCarga historico={historicoCompleto} />
+                        </div>
+                    )}
+                </div>
+            )}
         </div>
     );
 }

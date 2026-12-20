@@ -3,6 +3,7 @@ import { useState, useEffect, useCallback, useRef, createElement } from "react";
 import HomeUsuario from './services/HomeUsuario';
 import HomePersonal from './services/HomePersonal';
 import ControleDeCarga from './Progrecaodecarga';
+import { GraficoCargaPorExercicio } from './components/GraficoCarga';
 import { CAMINHO_PRO, ehAreaPro, rodandoComoApp, aplicarIdentidadeDoApp, sincronizarUrlComEtapa } from './areaApp';
 import './Home.css';
 import { toBlob } from 'html-to-image';
@@ -2764,6 +2765,10 @@ function App() {
                                         <h4 className="text-sm font-bold uppercase text-emerald-400 mb-3 flex items-center gap-2">
                                             <span className="text-xl">📈</span> Evolução de Cargas
                                         </h4>
+                                        {/* 📈 Gráfico por exercício (acima da lista, que continua igual) */}
+                                        {alunoVerFeedback.historicoCargas && alunoVerFeedback.historicoCargas.length > 0 && (
+                                            <GraficoCargaPorExercicio historico={alunoVerFeedback.historicoCargas} />
+                                        )}
                                         <div className="max-h-40 overflow-y-auto custom-scrollbar space-y-2">
                                             {alunoVerFeedback.historicoCargas && alunoVerFeedback.historicoCargas.length > 0 ? (
                                                 // Invertemos o array para mostrar os mais recentes primeiro
