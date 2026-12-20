@@ -1453,8 +1453,8 @@ function App() {
 
     if (etapa === "verificando") {
         return (
-            <div className="fixed inset-0 bg-[#0d0e12] flex flex-col items-center justify-center z-50">
-                <div className="w-16 h-16 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-6 shadow-md shadow-emerald-500/10"></div>
+            <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center z-50 px-6">
+                <div className="w-16 h-16 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-6 shadow-md shadow-emerald-500/10" role="status" aria-label="Carregando"></div>
                 <div className="text-sm text-neutral-300 font-semibold uppercase tracking-widest animate-pulse">Sincronizando Seu Perfil...</div>
                 {demoraSync && !erroSync && (
                     <p className="mt-4 px-6 max-w-xs text-center text-xs text-neutral-500">
@@ -1466,13 +1466,13 @@ function App() {
                         <p className="max-w-xs text-xs text-neutral-400">Não conseguimos falar com o servidor. Confira sua internet e tente de novo.</p>
                         <button
                             onClick={() => sincronizarComBanco(localStorage.getItem("usuario_whatsapp") || usuario)}
-                            className="px-5 py-2.5 rounded-lg bg-emerald-500 hover:bg-emerald-400 text-black text-sm font-bold transition-colors"
+                            className="h-12 px-6 rounded-xl bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-neutral-950 text-sm font-semibold uppercase tracking-wide transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-emerald-400 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-950"
                         >
                             Tentar de novo
                         </button>
                         <button
                             onClick={() => { setErroSync(false); setEtapa("triagem"); }}
-                            className="text-xs text-neutral-500 underline hover:text-neutral-300"
+                            className="h-10 px-4 rounded-lg text-xs text-neutral-500 underline hover:text-neutral-300 transition-colors focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-neutral-600"
                         >
                             Voltar ao início
                         </button>
@@ -1498,32 +1498,32 @@ function App() {
         const GOOGLE_CLIENT_ID = "588566756758-75ic5m03ser1af56tr26gkeenh8qn9nc.apps.googleusercontent.com";
         return (
             <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-                <div className="fixed inset-0 bg-[#0d0e12] flex flex-col items-center justify-center p-6 text-white font-sans z-50">
-                    <div className="w-full max-w-sm bg-[#16171d] border-2 border-neutral-800 p-8 rounded-2xl shadow-xl">
+                <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center px-4 py-6 text-neutral-50 font-sans z-50 overflow-y-auto">
+                    <div className="w-full max-w-sm bg-neutral-900 border border-white/5 p-6 sm:p-8 rounded-3xl shadow-2xl shadow-black/40 my-auto">
                         {!googleUser ? (
                             <>
-                                <h2 className="text-xl font-bold uppercase tracking-tight text-neutral-100 mb-2">Acesso Técnico</h2>
-                                <p className="text-neutral-400 font-medium text-sm mb-8">Autentique-se com sua conta Google profissional.</p>
+                                <h2 className="text-2xl font-bold uppercase tracking-tight text-neutral-50 mb-2">Acesso Técnico</h2>
+                                <p className="text-neutral-400 font-medium text-sm mb-8 leading-relaxed">Autentique-se com sua conta Google profissional.</p>
                                 <div className="flex justify-center mb-8">
                                     <GoogleLogin onSuccess={handleGoogleSuccess} onError={() => alert('Falha no Login')} theme="filled_black" text="continue_with" />
                                 </div>
-                                <button type="button" onClick={() => setEtapa("triagem")} className="w-full bg-transparent border border-neutral-800 hover:bg-neutral-800 p-3.5 rounded-xl text-xs uppercase tracking-wider text-neutral-400 transition-colors font-bold">Voltar para Início</button>
+                                <button type="button" onClick={() => setEtapa("triagem")} className="w-full h-12 bg-neutral-800 hover:bg-neutral-700 active:scale-95 rounded-xl text-sm font-semibold uppercase tracking-wide text-neutral-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-neutral-500">Voltar para Início</button>
                             </>
                         ) : (
                             <>
-                                <div className="flex items-center gap-4 mb-6 bg-[#0d0e12] p-4 rounded-xl border border-neutral-800">
-                                    <img src={googleUser.foto} alt="Perfil" className="w-12 h-12 rounded-full border border-emerald-500 shadow-sm" />
-                                    <div>
-                                        <h2 className="text-sm font-bold text-neutral-100 uppercase">{googleUser.nome}</h2>
+                                <div className="flex items-center gap-4 mb-6 bg-neutral-800/60 p-4 rounded-2xl border border-white/5">
+                                    <img src={googleUser.foto} alt="Perfil" className="w-12 h-12 rounded-full border border-emerald-500 shadow-sm shrink-0" />
+                                    <div className="min-w-0">
+                                        <h2 className="text-sm font-bold text-neutral-50 uppercase truncate">{googleUser.nome}</h2>
                                         <p className="text-[10px] text-emerald-400 font-semibold font-mono mt-1">Autenticação Concluída ✓</p>
                                     </div>
                                 </div>
-                                <p className="text-neutral-300 font-medium text-xs mb-6 leading-relaxed bg-blue-500/10 border border-blue-500/20 p-4 rounded-xl">Este é o seu primeiro acesso. Para ativar a sua licença no sistema Treino Fit, insira o seu <strong className="text-white">registo profissional (CREF)</strong> abaixo.</p>
+                                <p className="text-neutral-300 font-medium text-xs mb-6 leading-relaxed bg-blue-500/10 border border-blue-500/20 p-4 rounded-2xl">Este é o seu primeiro acesso. Para ativar a sua licença no sistema Treino Fit, insira o seu <strong className="text-white">registo profissional (CREF)</strong> abaixo.</p>
                                 <form onSubmit={handleCadastrarCref} className="space-y-4">
-                                    <input required type="text" placeholder="Registro CREF (Ex: 123456-G/SP)" className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-semibold outline-none focus:border-emerald-500 text-neutral-100 placeholder-neutral-500 uppercase transition-colors" value={cref} onChange={(e) => setCref(e.target.value)} />
-                                    <div className="flex gap-3 text-xs font-bold pt-2">
-                                        <button type="button" onClick={() => setGoogleUser(null)} className="w-1/3 bg-transparent border border-neutral-800 hover:bg-neutral-800 p-3.5 rounded-xl uppercase tracking-wider text-neutral-400 transition-colors">Cancelar</button>
-                                        <button type="submit" className="w-2/3 bg-emerald-600 hover:bg-emerald-500 text-white p-3.5 rounded-xl uppercase tracking-wider transition-colors shadow-md">Validar Licença</button>
+                                    <input required type="text" placeholder="Registro CREF (Ex: 123456-G/SP)" autoComplete="off" className="w-full h-14 px-4 bg-neutral-800 border border-white/5 rounded-xl text-base font-semibold outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/40 text-neutral-50 placeholder-neutral-500 uppercase transition" value={cref} onChange={(e) => setCref(e.target.value)} />
+                                    <div className="flex gap-3 text-xs font-semibold pt-2">
+                                        <button type="button" onClick={() => setGoogleUser(null)} className="w-1/3 h-12 bg-neutral-800 hover:bg-neutral-700 active:scale-95 rounded-xl uppercase tracking-wide text-neutral-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-neutral-500">Cancelar</button>
+                                        <button type="submit" className="w-2/3 h-12 bg-emerald-500 hover:bg-emerald-400 active:scale-95 text-neutral-950 rounded-xl uppercase tracking-wide transition shadow-lg shadow-emerald-500/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-emerald-400">Validar Licença</button>
                                     </div>
                                 </form>
                             </>
@@ -1536,12 +1536,12 @@ function App() {
 
     if (etapa === "login_aluno") {
         return (
-            <div className="fixed inset-0 bg-[#0d0e12] flex flex-col items-center justify-center p-6 text-white font-sans z-50">
-                <div className="w-full max-w-sm bg-[#16171d] border border-neutral-800 p-8 rounded-2xl shadow-xl">
-                    <h2 className="text-xl font-bold uppercase tracking-tight text-neutral-100 mb-2 text-center">Portal do Aluno</h2>
+            <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center px-4 py-6 text-neutral-50 font-sans z-50 overflow-y-auto">
+                <div className="w-full max-w-sm bg-neutral-900 border border-white/5 p-6 sm:p-8 rounded-3xl shadow-2xl shadow-black/40 my-auto">
+                    <h2 className="text-2xl font-bold uppercase tracking-tight text-neutral-50 mb-4 text-center">Portal do Aluno</h2>
 
                     {/* 🔥 TEXTO INFORMATIVO ATUALIZADO */}
-                    <p className="text-neutral-400 font-medium text-xs mb-8 text-center bg-[#0d0e12] p-4 rounded-xl border border-neutral-800">
+                    <p className="text-neutral-400 font-medium text-sm leading-relaxed mb-6 text-center bg-neutral-800/60 p-4 rounded-2xl border border-white/5">
                         Insira o seu número de WhatsApp cadastrado pelo seu Personal Trainer para continuar.
                     </p>
 
@@ -1550,15 +1550,17 @@ function App() {
                         <input
                             required
                             type="text"
+                            inputMode="numeric"
+                            autoComplete="tel"
                             placeholder="Seu WhatsApp (Ex: 11999999999)"
-                            className="w-full bg-[#0d0e12] border border-neutral-700 p-4 rounded-xl text-sm font-semibold outline-none focus:border-blue-500 text-neutral-100 placeholder-neutral-500 text-center transition-colors"
+                            className="w-full h-14 px-4 bg-neutral-800 border border-white/5 rounded-xl text-lg font-bold tabular-nums outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/40 text-neutral-50 placeholder:text-sm placeholder:font-medium placeholder-neutral-500 text-center transition"
                             value={codigoAcessoAluno}
                             onChange={(e) => setCodigoAcessoAluno(e.target.value)}
                         />
-                        <div className="flex flex-col gap-3 font-bold">
-                            <button type="submit" className="w-full bg-blue-600 hover:bg-blue-500 text-white p-4 rounded-xl text-xs uppercase tracking-wider transition-colors shadow-md">Entrar no App</button>
-                            <button type="button" onClick={() => setEtapa("login_personal")} className="w-full bg-transparent border border-emerald-500/30 hover:bg-emerald-500/10 p-4 rounded-xl text-xs uppercase tracking-wider text-emerald-400 transition-colors">Sou Personal Trainer</button>
-                            <button type="button" onClick={() => setEtapa("triagem")} className="w-full bg-transparent border border-neutral-800 hover:bg-neutral-800 p-4 rounded-xl text-xs uppercase tracking-wider text-neutral-400 transition-colors">Voltar para Início</button>
+                        <div className="flex flex-col gap-3 font-semibold">
+                            <button type="submit" className="w-full h-12 bg-blue-600 hover:bg-blue-500 active:scale-95 text-white rounded-xl text-sm uppercase tracking-wide transition shadow-lg shadow-blue-600/20 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-blue-400">Entrar no App</button>
+                            <button type="button" onClick={() => setEtapa("login_personal")} className="w-full h-12 bg-transparent border border-emerald-500/30 hover:bg-emerald-500/10 active:scale-95 rounded-xl text-sm uppercase tracking-wide text-emerald-400 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-emerald-400">Sou Personal Trainer</button>
+                            <button type="button" onClick={() => setEtapa("triagem")} className="w-full h-12 bg-neutral-800 hover:bg-neutral-700 active:scale-95 rounded-xl text-sm uppercase tracking-wide text-neutral-300 transition focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-neutral-500">Voltar para Início</button>
                         </div>
                     </form>
                 </div>
@@ -1570,8 +1572,8 @@ function App() {
         // ✅ Tela de espera própria: antes o app voltava para o formulário no meio do envio
         // (o efeito do ?ref= trocava "verificando" por "matricula_externa") e o aluno enviava 2x.
         return (
-            <div className="fixed inset-0 bg-[#0d0e12] flex flex-col items-center justify-center z-50 p-6 text-center">
-                <div className="w-16 h-16 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-6"></div>
+            <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center z-50 p-6 text-center">
+                <div className="w-16 h-16 border-4 border-emerald-500/20 border-t-emerald-500 rounded-full animate-spin mb-6 shadow-md shadow-emerald-500/10" role="status" aria-label="Carregando"></div>
                 <div className="text-sm text-neutral-200 font-bold uppercase tracking-widest animate-pulse">A IA está montando seu treino e sua dieta...</div>
                 <p className="text-xs text-neutral-500 mt-3 max-w-xs">Isso leva cerca de 30 segundos. Não feche esta tela.</p>
             </div>
