@@ -2329,11 +2329,17 @@ function App() {
             {/* ABAS E MODAIS (lógica mantida) */}
             {abaAtiva === "chat" && (
                 <div className="entrada-passo flex-1 flex flex-col overflow-hidden bg-[#07080b]">
-                    <header className="p-5 flex items-center justify-between border-b border-white/10 bg-[#13141a] shadow-md z-20">
-                        <button type="button" onClick={() => { setAbaAtiva("home"); atualizarStatusVIP(); }} className="text-emerald-400 hover:text-white hover:border-emerald-500/40 hover:-translate-x-0.5 font-black text-[10px] uppercase tracking-widest flex items-center gap-2 bg-[#0a0b0e] px-4 py-2.5 rounded-xl border border-white/5 transition-all duration-300 active:scale-95">
-                            ← Voltar ao Início
-                        </button>
-                        <span className="text-[10px] font-black uppercase tracking-widest text-emerald-500 bg-emerald-500/10 px-4 py-2 rounded-lg border border-emerald-500/20 hidden sm:block">
+                    <header className="px-4 py-3 flex items-center justify-between gap-3 border-b border-white/[0.06] bg-[#0b0c10]/95 backdrop-blur-xl z-20">
+                        <div className="flex items-center gap-3 min-w-0">
+                            <button type="button" onClick={() => { setAbaAtiva("home"); atualizarStatusVIP(); }} aria-label="Voltar ao Início" className="h-11 w-11 shrink-0 text-neutral-300 hover:text-emerald-400 hover:border-emerald-500/40 flex items-center justify-center bg-neutral-900 rounded-full border border-white/5 transition-all duration-300 active:scale-95">
+                                <span aria-hidden="true">←</span><span className="sr-only">Voltar ao Início</span>
+                            </button>
+                            <div className="min-w-0">
+                                <p className="text-base font-semibold text-neutral-50 leading-tight truncate">Chat & Consultoria</p>
+                                <p className="text-xs text-neutral-400 truncate">Treino e nutrição com a IA</p>
+                            </div>
+                        </div>
+                        <span className="text-[11px] font-semibold text-emerald-400 bg-emerald-500/10 px-3 py-1.5 rounded-full border border-emerald-500/20 hidden sm:block">
                             Módulo Nutrição IA
                         </span>
                     </header>
@@ -2343,34 +2349,41 @@ function App() {
 
             {abaAtiva === "treino" && (
                 <div className="entrada-passo flex-1 flex flex-col bg-[#07080b] p-4 md:p-8 overflow-y-auto custom-scrollbar">
-                    <header className="w-full max-w-5xl mx-auto flex justify-between items-center border-b border-white/10 pb-6 mb-8">
-                        <button type="button" onClick={() => { setAbaAtiva("home"); atualizarStatusVIP(); }} className="text-emerald-400 hover:text-white hover:border-emerald-500/40 hover:-translate-x-0.5 font-black text-[10px] uppercase tracking-widest flex items-center gap-2 bg-[#13141a] px-4 py-2.5 rounded-xl border border-white/5 transition-all duration-300 active:scale-95">
-                            ← Retornar
+                    <header className="w-full max-w-5xl mx-auto flex items-center gap-3 pb-5 mb-2">
+                        <button type="button" onClick={() => { setAbaAtiva("home"); atualizarStatusVIP(); }} aria-label="Retornar" className="h-11 w-11 shrink-0 text-neutral-300 hover:text-emerald-400 hover:border-emerald-500/40 flex items-center justify-center bg-neutral-900 rounded-full border border-white/5 transition-all duration-300 active:scale-95">
+                            <span aria-hidden="true">←</span><span className="sr-only">Retornar</span>
                         </button>
-                        <span className="text-white font-black uppercase text-sm tracking-[0.2em]">Planilhas de Treino</span>
+                        <div className="min-w-0">
+                            <span className="block text-xl font-bold text-neutral-50 tracking-tight">Planilhas de Treino</span>
+                            <span className="block text-xs text-neutral-500">Escolha como quer treinar hoje</span>
+                        </div>
                     </header>
 
-                    <div className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 gap-6 mx-auto">
-                        <Reativo as="button" style={{ '--i': 0 }} type="button" onClick={() => isVip ? setModalidadeAberta('ia') : setBloqueado(true)} className="entrada bg-[#13141a] hover:bg-[#1a1b23] border border-white/5 hover:border-emerald-500/50 p-8 rounded-[2rem] flex flex-col sm:flex-row items-center sm:items-start justify-between text-center sm:text-left group shadow-xl active:scale-[0.98]">
-                            <div className="order-2 sm:order-1 mt-6 sm:mt-0">
-                                <p className="font-black uppercase text-xl text-white mb-3 transition-colors duration-300 group-hover:text-emerald-400">Treino com Inteligência Artificial</p>
-                                <p className={`text-[10px] font-black uppercase tracking-widest px-3 py-2 rounded-lg inline-block border ${!isVip ? 'bg-[#0a0b0e] text-neutral-500 border-white/5' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'}`}>
+                    <div className="w-full max-w-5xl grid grid-cols-1 md:grid-cols-2 gap-3 md:gap-6 mx-auto">
+                        <Reativo as="button" style={{ '--i': 0 }} type="button" onClick={() => isVip ? setModalidadeAberta('ia') : setBloqueado(true)} className="entrada cartao-app border border-emerald-500/20 hover:border-emerald-500/50 p-5 rounded-3xl flex items-center gap-4 text-left group active:scale-[0.98] overflow-hidden">
+                            <div className="absolute -top-16 -right-16 w-44 h-44 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                            <span className="relative shrink-0 w-16 h-16 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 flex items-center justify-center text-4xl transition-transform duration-300 group-hover:scale-110">🤖</span>
+                            <div className="relative min-w-0 flex-1">
+                                <p className="font-bold text-lg leading-tight text-neutral-50 transition-colors duration-300 group-hover:text-emerald-400">Treino com Inteligência Artificial</p>
+                                <p className="text-xs font-medium text-neutral-400 mt-1 leading-relaxed">Seu personal virtual monta o treino exato para a sua biometria e ajusta a carga ideal em tempo real.</p>
+                                <p className={`mt-2.5 text-[11px] font-semibold px-2.5 py-1 rounded-full inline-block border ${!isVip ? 'bg-neutral-900 text-neutral-400 border-white/10' : 'bg-emerald-500/10 text-emerald-400 border-emerald-500/30'}`}>
                                     {!isVip ? "🔒 Acesso Bloqueado" : "⚡ Acesso Elite Liberado"}
                                 </p>
-                                <p className="text-xs font-medium text-neutral-400 mt-4 leading-relaxed hidden sm:block max-w-[280px]">Seu personal virtual monta o treino exato para a sua biometria e ajusta a carga ideal em tempo real.</p>
                             </div>
-                            <span className="text-6xl order-1 sm:order-2 drop-shadow-[0_0_20px_rgba(16,185,129,0.3)] transition-transform duration-300 group-hover:scale-110">🤖</span>
+                            <ChevronRight size={20} className="relative shrink-0 text-neutral-500 group-hover:text-emerald-400 transition-colors" />
                         </Reativo>
 
-                        <Reativo as="button" glow="blue" style={{ '--i': 1 }} type="button" onClick={() => setModalidadeAberta('academia')} className="entrada bg-[#13141a] hover:bg-[#1a1b23] border border-white/5 hover:border-blue-500/50 p-8 rounded-[2rem] flex flex-col sm:flex-row items-center sm:items-start justify-between text-center sm:text-left group shadow-xl active:scale-[0.98]">
-                            <div className="order-2 sm:order-1 mt-6 sm:mt-0">
-                                <p className="font-black uppercase text-xl text-white mb-3 transition-colors duration-300 group-hover:text-blue-400">Metodologia Tradicional (ABC)</p>
-                                <p className="text-[10px] text-blue-400 font-black uppercase tracking-widest bg-blue-500/10 px-3 py-2 rounded-lg inline-block border border-blue-500/30">
+                        <Reativo as="button" glow="blue" style={{ '--i': 1 }} type="button" onClick={() => setModalidadeAberta('academia')} className="entrada cartao-app border border-blue-500/20 hover:border-blue-500/50 p-5 rounded-3xl flex items-center gap-4 text-left group active:scale-[0.98] overflow-hidden">
+                            <div className="absolute -top-16 -right-16 w-44 h-44 bg-blue-500/10 rounded-full blur-3xl pointer-events-none"></div>
+                            <span className="relative shrink-0 w-16 h-16 rounded-2xl bg-blue-500/10 border border-blue-500/25 flex items-center justify-center text-4xl transition-transform duration-300 group-hover:scale-110">🏋️‍♂️</span>
+                            <div className="relative min-w-0 flex-1">
+                                <p className="font-bold text-lg leading-tight text-neutral-50 transition-colors duration-300 group-hover:text-blue-400">Metodologia Tradicional (ABC)</p>
+                                <p className="text-xs font-medium text-neutral-400 mt-1 leading-relaxed">Biblioteca clássica com separação padrão de grupamentos musculares para a rotina de academia.</p>
+                                <p className="mt-2.5 text-[11px] text-blue-400 font-semibold bg-blue-500/10 px-2.5 py-1 rounded-full inline-block border border-blue-500/30">
                                     🔓 Acesso Livre
                                 </p>
-                                <p className="text-xs font-medium text-neutral-400 mt-4 leading-relaxed hidden sm:block max-w-[280px]">Biblioteca clássica com separação padrão de grupamentos musculares para a rotina de academia.</p>
                             </div>
-                            <span className="text-6xl order-1 sm:order-2 drop-shadow-lg transition-transform duration-300 group-hover:scale-110">🏋️‍♂️</span>
+                            <ChevronRight size={20} className="relative shrink-0 text-neutral-500 group-hover:text-blue-400 transition-colors" />
                         </Reativo>
                     </div>
 
