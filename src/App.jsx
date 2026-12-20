@@ -1582,8 +1582,8 @@ function App() {
 
     if (etapa === "matricula_externa") {
         return (
-            <div className="fixed inset-0 bg-[#0d0e12] flex flex-col items-center justify-center p-4 md:p-6 text-neutral-200 font-sans z-50 overflow-y-auto">
-                <div className="w-full max-w-md bg-[#16171d] border border-neutral-800 p-6 md:p-8 rounded-2xl shadow-xl my-auto">
+            <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center p-4 md:p-6 text-neutral-200 font-sans z-50 overflow-y-auto">
+                <div className="w-full max-w-md bg-neutral-900 border border-white/5 p-6 md:p-8 rounded-3xl shadow-2xl shadow-black/40 my-auto">
                     <div className="text-center mb-8">
                         <span className="text-5xl mb-4 block opacity-90">🤖</span>
                         <h2 className="text-xl font-bold uppercase tracking-tight text-emerald-400 mb-2">Auto-Avaliação IA</h2>
@@ -1618,40 +1618,40 @@ function App() {
                     }} className="space-y-4">
 
                         <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Nome Completo</label>
-                            <input required type="text" placeholder="Como devemos te chamar?" className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none focus:border-emerald-500 placeholder-neutral-600 transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, nome: e.target.value })} />
+                            <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Nome Completo</label>
+                            <input required type="text" placeholder="Como devemos te chamar?" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, nome: e.target.value })} />
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">WhatsApp (Apenas Números)</label>
-                            <input required type="text" placeholder="Ex: 11999999999" className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none focus:border-emerald-500 placeholder-neutral-600 transition-colors text-neutral-100" onChange={e => setNovoAlunoForm({ ...novoAlunoForm, whatsapp: e.target.value })} />
+                            <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">WhatsApp (Apenas Números)</label>
+                            <input required type="text" inputMode="numeric" autoComplete="tel" placeholder="Ex: 11999999999" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 transition-colors text-neutral-100" onChange={e => setNovoAlunoForm({ ...novoAlunoForm, whatsapp: e.target.value })} />
                         </div>
 
                         <div className="grid grid-cols-3 gap-3">
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Peso (kg)</label>
-                                <input required type="text" placeholder="Ex: 80.5" className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none focus:border-emerald-500 placeholder-neutral-600 text-center transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, peso: e.target.value })} />
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Peso (kg)</label>
+                                <input required type="text" inputMode="decimal" placeholder="Ex: 80.5" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 text-center transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, peso: e.target.value })} />
                             </div>
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Altura (m)</label>
-                                <input required type="text" placeholder="Ex: 1.75" className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none focus:border-emerald-500 placeholder-neutral-600 text-center transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, altura: e.target.value })} />
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Altura (m)</label>
+                                <input required type="text" inputMode="decimal" placeholder="Ex: 1.75" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 text-center transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, altura: e.target.value })} />
                             </div>
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Idade</label>
-                                <input required type="number" placeholder="Ex: 28" className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none focus:border-emerald-500 placeholder-neutral-600 text-center transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, idade: e.target.value })} />
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Idade</label>
+                                <input required type="number" placeholder="Ex: 28" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 text-center transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, idade: e.target.value })} />
                             </div>
                         </div>
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Gênero Biológico</label>
-                                <select required className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none text-neutral-200 focus:border-emerald-500 cursor-pointer transition-colors" onChange={e => setPerfil({ ...perfil, genero: e.target.value })}>
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Gênero Biológico</label>
+                                <select required className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none text-neutral-50 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer transition-colors" onChange={e => setPerfil({ ...perfil, genero: e.target.value })}>
                                     <option value="" className="text-neutral-500">Selecione...</option><option value="Masculino">Masculino</option><option value="Feminino">Feminino</option>
                                 </select>
                             </div>
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Objetivo Principal</label>
-                                <select required className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none text-neutral-200 focus:border-emerald-500 cursor-pointer transition-colors" onChange={e => setPerfil({ ...perfil, meta: e.target.value })}>
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Objetivo Principal</label>
+                                <select required className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none text-neutral-50 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer transition-colors" onChange={e => setPerfil({ ...perfil, meta: e.target.value })}>
                                     <option value="" className="text-neutral-500">Selecione...</option><option value="Emagrecimento">Emagrecimento</option><option value="Hipertrofia">Hipertrofia</option><option value="Performance">Performance</option>
                                 </select>
                             </div>
@@ -1659,14 +1659,14 @@ function App() {
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Nível de Treino</label>
-                                <select required className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none text-neutral-200 focus:border-emerald-500 cursor-pointer transition-colors" onChange={e => setPerfil({ ...perfil, nivel: e.target.value })}>
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Nível de Treino</label>
+                                <select required className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none text-neutral-50 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer transition-colors" onChange={e => setPerfil({ ...perfil, nivel: e.target.value })}>
                                     <option value="" className="text-neutral-500">Selecione...</option><option value="Iniciante">Iniciante</option><option value="Intermediário">Intermediário</option><option value="Avançado">Avançado</option>
                                 </select>
                             </div>
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Dias na Semana</label>
-                                <select required className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none text-neutral-200 focus:border-emerald-500 cursor-pointer transition-colors" onChange={e => setPerfil({ ...perfil, diasTreino: e.target.value })}>
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Dias na Semana</label>
+                                <select required className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none text-neutral-50 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer transition-colors" onChange={e => setPerfil({ ...perfil, diasTreino: e.target.value })}>
                                     <option value="" className="text-neutral-500">Selecione...</option><option value="3">3 Dias</option><option value="4">4 Dias</option><option value="5">5 Dias</option><option value="6">6 Dias</option>
                                 </select>
                             </div>
@@ -1674,22 +1674,22 @@ function App() {
 
                         {/* ✅ NOVO: horário do treino -> a IA posiciona pré e pós-treino em volta dele */}
                         <div className="space-y-1 pt-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Que horas você costuma treinar?</label>
-                            <input required type="time" className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none focus:border-emerald-500 text-neutral-100 transition-colors [color-scheme:dark]" value={perfil.horarioTreino || ""} onChange={e => setPerfil({ ...perfil, horarioTreino: e.target.value })} />
+                            <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Que horas você costuma treinar?</label>
+                            <input required type="time" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 text-neutral-50 transition-colors [color-scheme:dark]" value={perfil.horarioTreino || ""} onChange={e => setPerfil({ ...perfil, horarioTreino: e.target.value })} />
                             <p className="text-[10px] text-neutral-500 ml-1">Usamos esse horário para montar suas refeições de pré e pós-treino.</p>
                         </div>
 
                         <div className="space-y-1 pt-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Restrições Alimentares? (Opcional)</label>
-                            <input type="text" placeholder="Ex: Vegano, Intolerante a lactose..." className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none focus:border-emerald-500 placeholder-neutral-600 transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, restricoes: e.target.value })} />
+                            <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Restrições Alimentares? (Opcional)</label>
+                            <input type="text" placeholder="Ex: Vegano, Intolerante a lactose..." className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, restricoes: e.target.value })} />
                         </div>
 
                         <div className="space-y-1">
-                            <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-500 ml-1">Lesões ou Dores? (Opcional)</label>
-                            <input type="text" placeholder="Ex: Dor no joelho direito, Hérnia..." className="w-full bg-[#0d0e12] border border-neutral-700 p-3.5 rounded-xl text-sm font-medium outline-none focus:border-emerald-500 placeholder-neutral-600 transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, lesoes: e.target.value })} />
+                            <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Lesões ou Dores? (Opcional)</label>
+                            <input type="text" placeholder="Ex: Dor no joelho direito, Hérnia..." className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, lesoes: e.target.value })} />
                         </div>
 
-                        <button type="submit" className="w-full bg-emerald-600 hover:bg-emerald-500 text-white p-4 rounded-xl uppercase tracking-widest font-bold text-xs shadow-md mt-6 transition-all active:scale-95 flex justify-center items-center gap-2">
+                        <button type="submit" className="w-full h-12 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 rounded-xl uppercase tracking-wide font-semibold text-sm shadow-lg shadow-emerald-500/20 mt-6 transition-all active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-emerald-400 flex justify-center items-center gap-2">
                             <span>⚡</span> Gerar Diagnóstico com IA
                         </button>
                     </form>
@@ -1705,9 +1705,9 @@ function App() {
         quizStep, setQuizStep, perfil, setPerfil, alimentosFavoritos,
         toggleAlimento, avançarQuiz, finalizarQuiz,
     }) => (
-        <div className="fixed inset-0 bg-[#0d0e12] flex flex-col items-center justify-center p-4 md:p-8 text-neutral-200 z-50 overflow-y-auto font-sans">
+        <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center p-4 md:p-8 text-neutral-200 z-50 overflow-y-auto font-sans">
             <EstilosPremium />
-            <div className="entrada-card w-full max-w-md bg-[#16171d] border border-neutral-800 p-6 md:p-8 rounded-2xl shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] my-auto relative">
+            <div className="entrada-card w-full max-w-md bg-neutral-900 border border-white/5 p-6 md:p-8 rounded-3xl shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] my-auto relative">
                 <div className="flex justify-between items-center mb-6">
                     <h2 className="text-sm font-bold uppercase tracking-tight text-emerald-400">
                         {quizStep === 1 && "1. Seu Objetivo"}
@@ -1715,9 +1715,9 @@ function App() {
                         {quizStep === 3 && "3. Suas Preferências"}
                         {quizStep === 4 && "4. Perfil Físico"}
                     </h2>
-                    <span className="text-[10px] font-medium font-mono text-neutral-400 bg-[#0d0e12] px-2.5 py-1 rounded border border-neutral-800">Passo {quizStep} de 4</span>
+                    <span className="text-xs font-medium tabular-nums text-neutral-400 bg-neutral-800 px-2.5 py-1 rounded-lg border border-white/5">Passo {quizStep} de 4</span>
                 </div>
-                <div className="w-full bg-[#0d0e12] h-2 rounded-full mb-8 overflow-hidden border border-neutral-800 shadow-inner">
+                <div className="w-full bg-neutral-800 h-2 rounded-full mb-8 overflow-hidden">
                     <div className="bg-emerald-500 h-full transition-all duration-500 ease-out shadow-[0_0_12px_rgba(16,185,129,0.6)]" style={{ width: `${(quizStep / 4) * 100}%` }}></div>
                 </div>
 
@@ -1733,7 +1733,7 @@ function App() {
                                     { id: "Performance", icone: "⚡", desc: "Condicionamento e Saúde" }
                                 ].map(obj => (
                                     <Reativo as="button" key={obj.id} type="button" onClick={() => setPerfil({ ...perfil, meta: obj.id })}
-                                        className={`w-full p-4 rounded-xl flex items-center gap-4 border active:scale-[0.98] ${perfil.meta === obj.id ? 'bg-emerald-500/10 border-emerald-500 shadow-sm' : 'bg-[#0d0e12] border-neutral-800 hover:border-neutral-600'}`}>
+                                        className={`w-full p-4 rounded-xl flex items-center gap-4 border active:scale-[0.98] ${perfil.meta === obj.id ? 'bg-emerald-500/10 border-emerald-500 shadow-sm' : 'bg-neutral-800/60 border-white/5 hover:border-neutral-600'}`}>
                                         <span className="text-3xl opacity-90">{obj.icone}</span>
                                         <div className="text-left">
                                             <p className={`font-bold uppercase text-sm ${perfil.meta === obj.id ? 'text-emerald-400' : 'text-neutral-100'}`}>{obj.id}</p>
@@ -1742,43 +1742,43 @@ function App() {
                                     </Reativo>
                                 ))}
                             </div>
-                            <Reativo as="button" type="button" onClick={avançarQuiz} className="w-full bg-emerald-600 hover:bg-emerald-500 text-white py-3.5 rounded-xl uppercase tracking-wider font-bold text-xs mt-6 active:scale-95">Próximo Passo →</Reativo>
+                            <Reativo as="button" type="button" onClick={avançarQuiz} className="w-full h-12 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 rounded-xl uppercase tracking-wide font-semibold text-sm mt-6 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-emerald-400">Próximo Passo →</Reativo>
                         </div>
                     )}
 
                     {quizStep === 2 && (
                         <div className="space-y-8">
-                            <div className="bg-[#0d0e12] p-5 rounded-xl border border-neutral-800">
+                            <div className="bg-neutral-800/60 p-5 rounded-2xl border border-white/5">
                                 <p className="text-xs font-bold uppercase tracking-wider text-neutral-300 mb-4 text-center">Qual o seu nível de experiência?</p>
                                 <div className="grid grid-cols-3 gap-2">
                                     {["Iniciante", "Intermediário", "Avançado"].map(niv => (
                                         <Reativo as="button" key={niv} type="button" onClick={() => setPerfil({ ...perfil, nivel: niv })}
-                                            className={`py-3 rounded-lg text-[10px] font-bold uppercase border active:scale-95 ${perfil.nivel === niv ? 'bg-emerald-600 border-emerald-500 text-white shadow-sm' : 'bg-[#16171d] border-neutral-700 text-neutral-400 hover:bg-neutral-800 hover:text-white'}`}>
+                                            className={`h-12 px-1 rounded-xl text-[10px] sm:text-xs font-bold uppercase border active:scale-95 ${perfil.nivel === niv ? 'bg-emerald-600 border-emerald-500 text-white shadow-sm' : 'bg-neutral-900 border-white/5 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-50'}`}>
                                             {niv}
                                         </Reativo>
                                     ))}
                                 </div>
                             </div>
-                            <div className="bg-[#0d0e12] p-5 rounded-xl border border-neutral-800">
+                            <div className="bg-neutral-800/60 p-5 rounded-2xl border border-white/5">
                                 <p className="text-xs font-bold uppercase tracking-wider text-neutral-300 mb-4 text-center">Quantos dias na semana quer treinar?</p>
                                 <div className="grid grid-cols-4 gap-2">
                                     {["3", "4", "5", "6"].map(dias => (
                                         <Reativo as="button" glow="blue" key={dias} type="button" onClick={() => setPerfil({ ...perfil, diasTreino: dias })}
-                                            className={`py-3 rounded-lg text-lg font-bold border active:scale-95 ${perfil.diasTreino === dias ? 'bg-blue-600 border-blue-500 text-white shadow-sm' : 'bg-[#16171d] border-neutral-700 text-neutral-400 hover:bg-neutral-800 hover:text-white'}`}>
+                                            className={`h-12 rounded-xl text-lg font-bold tabular-nums border active:scale-95 ${perfil.diasTreino === dias ? 'bg-blue-600 border-blue-500 text-white shadow-sm' : 'bg-neutral-900 border-white/5 text-neutral-400 hover:bg-neutral-700 hover:text-neutral-50'}`}>
                                             {dias}
                                         </Reativo>
                                     ))}
                                 </div>
                             </div>
                             {/* ✅ NOVO: horário do treino (a IA monta pré e pós-treino em volta dele) */}
-                            <div className="bg-[#0d0e12] p-5 rounded-xl border border-neutral-800">
+                            <div className="bg-neutral-800/60 p-5 rounded-2xl border border-white/5">
                                 <p className="text-xs font-bold uppercase tracking-wider text-neutral-300 mb-4 text-center">Que horas você costuma treinar?</p>
                                 <input type="time" className={`${inputBase} font-bold text-center text-lg [color-scheme:dark]`} value={perfil.horarioTreino || ""} onChange={(e) => setPerfil({ ...perfil, horarioTreino: e.target.value })} />
                                 <p className="text-[10px] text-neutral-500 mt-2 text-center">Opcional, mas deixa sua dieta muito mais certeira.</p>
                             </div>
                             <div className="flex gap-3 mt-6">
-                                <button type="button" onClick={() => setQuizStep(1)} className="w-1/3 bg-transparent border border-neutral-700 text-neutral-300 p-3.5 rounded-xl font-bold text-xs transition-all duration-300 hover:bg-neutral-800 hover:border-neutral-500 active:scale-95">Voltar</button>
-                                <Reativo as="button" type="button" onClick={avançarQuiz} className="w-2/3 bg-emerald-600 hover:bg-emerald-500 text-white p-3.5 rounded-xl uppercase tracking-wider font-bold text-xs active:scale-95">Continuar →</Reativo>
+                                <button type="button" onClick={() => setQuizStep(1)} className="w-1/3 h-12 bg-neutral-800 border border-white/5 text-neutral-300 rounded-xl font-semibold text-sm transition-all duration-300 hover:bg-neutral-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-neutral-500">Voltar</button>
+                                <Reativo as="button" type="button" onClick={avançarQuiz} className="w-2/3 h-12 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 rounded-xl uppercase tracking-wide font-semibold text-sm active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-emerald-400">Continuar →</Reativo>
                             </div>
                         </div>
                     )}
@@ -1788,7 +1788,7 @@ function App() {
                             <div className="bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-xl mb-4">
                                 <div className="flex justify-between items-center mb-1">
                                     <p className="text-xs text-neutral-200 font-medium leading-relaxed pr-3">Selecione até 5 alimentos que você <span className="text-emerald-400 font-bold uppercase tracking-wide">não quer que falte</span> na sua dieta.</p>
-                                    <div className={`flex flex-col items-center justify-center bg-[#0d0e12] border text-emerald-400 w-10 h-10 rounded-full font-bold text-xs shadow-sm flex-shrink-0 transition-all duration-300 ${alimentosFavoritos.length === 5 ? 'border-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.5)] scale-110' : 'border-emerald-500/40'}`}>
+                                    <div className={`flex flex-col items-center justify-center bg-neutral-900 border text-emerald-400 w-10 h-10 rounded-full font-bold text-xs shadow-sm flex-shrink-0 transition-all duration-300 ${alimentosFavoritos.length === 5 ? 'border-emerald-400 shadow-[0_0_14px_rgba(16,185,129,0.5)] scale-110' : 'border-emerald-500/40'}`}>
                                         {alimentosFavoritos.length}/5
                                     </div>
                                 </div>
@@ -1805,16 +1805,16 @@ function App() {
                                     const selecionado = alimentosFavoritos.includes(ali.nome);
                                     return (
                                         <Reativo as="button" glow="orange" key={ali.nome} type="button" onClick={() => toggleAlimento(ali.nome)}
-                                            className={`flex flex-col items-center justify-center p-3 rounded-xl border active:scale-95 ${selecionado ? 'bg-orange-500/20 border-orange-500 shadow-sm scale-[1.02]' : 'bg-[#0d0e12] border-neutral-800 hover:border-neutral-600 hover:bg-[#16171d]'}`}>
+                                            className={`flex flex-col items-center justify-center p-3 rounded-xl border active:scale-95 ${selecionado ? 'bg-orange-500/20 border-orange-500 shadow-sm scale-[1.02]' : 'bg-neutral-800/60 border-white/5 hover:border-neutral-600 hover:bg-neutral-800'}`}>
                                             <span className="text-3xl mb-1.5 opacity-90">{ali.emoji}</span>
-                                            <span className={`text-[9px] font-bold uppercase text-center tracking-tight ${selecionado ? 'text-orange-400' : 'text-neutral-400'}`}>{ali.nome}</span>
+                                            <span className={`text-[10px] font-bold uppercase text-center tracking-tight leading-tight ${selecionado ? 'text-orange-400' : 'text-neutral-400'}`}>{ali.nome}</span>
                                         </Reativo>
                                     );
                                 })}
                             </div>
-                            <div className="flex gap-3 mt-6 pt-4 border-t border-neutral-800">
-                                <button type="button" onClick={() => setQuizStep(2)} className="w-1/3 bg-transparent border border-neutral-700 text-neutral-300 p-3.5 rounded-xl font-bold text-xs transition-all duration-300 hover:bg-neutral-800 hover:border-neutral-500 active:scale-95">Voltar</button>
-                                <Reativo as="button" type="button" onClick={avançarQuiz} className="w-2/3 bg-emerald-600 hover:bg-emerald-500 text-white p-3.5 rounded-xl uppercase tracking-wider font-bold text-xs active:scale-95">Quase lá! →</Reativo>
+                            <div className="flex gap-3 mt-6 pt-4 border-t border-white/5">
+                                <button type="button" onClick={() => setQuizStep(2)} className="w-1/3 h-12 bg-neutral-800 border border-white/5 text-neutral-300 rounded-xl font-semibold text-sm transition-all duration-300 hover:bg-neutral-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-neutral-500">Voltar</button>
+                                <Reativo as="button" type="button" onClick={avançarQuiz} className="w-2/3 h-12 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 rounded-xl uppercase tracking-wide font-semibold text-sm active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-emerald-400">Quase lá! →</Reativo>
                             </div>
                         </div>
                     )}
@@ -1827,47 +1827,47 @@ function App() {
                             </div>
 
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 ml-1">Como devemos te chamar?</label>
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Como devemos te chamar?</label>
                                 <input required type="text" placeholder="Seu nome" className={`${inputBase} font-semibold`} value={perfil.nome} onChange={(e) => setPerfil({ ...perfil, nome: e.target.value })} />
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1">
-                                    <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 ml-1">Gênero Biológico</label>
+                                    <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Gênero Biológico</label>
                                     <select required className={`${inputBase} font-medium cursor-pointer`} value={perfil.genero} onChange={(e) => setPerfil({ ...perfil, genero: e.target.value })}>
                                         <option value="Masculino">Masculino</option><option value="Feminino">Feminino</option>
                                     </select>
                                 </div>
                                 <div className="space-y-1">
-                                    <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 ml-1">Sua Idade</label>
+                                    <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Sua Idade</label>
                                     <input required type="number" placeholder="Anos" className={`${inputBase} font-semibold text-center`} value={perfil.idade} onChange={(e) => setPerfil({ ...perfil, idade: e.target.value })} />
                                 </div>
                             </div>
 
                             <div className="grid grid-cols-2 gap-3">
                                 <div className="space-y-1">
-                                    <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 ml-1">Peso (kg)</label>
-                                    <input required type="text" placeholder="Ex: 75.5" className={`${inputBase} font-semibold text-center`} value={perfil.peso} onChange={(e) => setPerfil({ ...perfil, peso: e.target.value })} />
+                                    <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Peso (kg)</label>
+                                    <input required type="text" inputMode="decimal" placeholder="Ex: 75.5" className={`${inputBase} font-semibold text-center`} value={perfil.peso} onChange={(e) => setPerfil({ ...perfil, peso: e.target.value })} />
                                 </div>
                                 <div className="space-y-1">
-                                    <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 ml-1">Altura (m)</label>
-                                    <input required type="text" placeholder="Ex: 1.75" className={`${inputBase} font-semibold text-center`} value={perfil.altura} onChange={(e) => setPerfil({ ...perfil, altura: e.target.value })} />
+                                    <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Altura (m)</label>
+                                    <input required type="text" inputMode="decimal" placeholder="Ex: 1.75" className={`${inputBase} font-semibold text-center`} value={perfil.altura} onChange={(e) => setPerfil({ ...perfil, altura: e.target.value })} />
                                 </div>
                             </div>
 
                             <div className="space-y-1 pt-1">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 ml-1">Restrições Alimentares? (Opcional)</label>
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Restrições Alimentares? (Opcional)</label>
                                 <input type="text" placeholder="Ex: Vegano, Sem Lactose..." className={`${inputBase} font-medium`} value={perfil.restricoes} onChange={(e) => setPerfil({ ...perfil, restricoes: e.target.value })} />
                             </div>
 
                             <div className="space-y-1">
-                                <label className="text-[10px] font-bold uppercase tracking-wider text-neutral-400 ml-1">Lesões ou Dores? (Opcional)</label>
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Lesões ou Dores? (Opcional)</label>
                                 <input type="text" placeholder="Ex: Dor no joelho direito, lombar..." className={`${inputBase} font-medium`} value={perfil.lesoes} onChange={(e) => setPerfil({ ...perfil, lesoes: e.target.value })} />
                             </div>
 
-                            <div className="flex gap-3 pt-4 border-t border-neutral-800 mt-2">
-                                <button type="button" onClick={() => setQuizStep(3)} className="w-1/3 bg-transparent border border-neutral-700 text-neutral-300 p-3.5 rounded-xl font-bold text-xs transition-all duration-300 hover:bg-neutral-800 hover:border-neutral-500 active:scale-95">Voltar</button>
-                                <Reativo as="button" type="submit" className="w-2/3 bg-emerald-600 hover:bg-emerald-500 text-white p-3.5 rounded-xl uppercase tracking-wider font-bold text-xs active:scale-95 flex items-center justify-center gap-1.5">
+                            <div className="flex gap-3 pt-4 border-t border-white/5 mt-2">
+                                <button type="button" onClick={() => setQuizStep(3)} className="w-1/3 h-12 bg-neutral-800 border border-white/5 text-neutral-300 rounded-xl font-semibold text-sm transition-all duration-300 hover:bg-neutral-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-neutral-500">Voltar</button>
+                                <Reativo as="button" type="submit" className="w-2/3 h-12 bg-emerald-500 hover:bg-emerald-400 text-neutral-950 rounded-xl uppercase tracking-wide font-semibold text-sm active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-emerald-400 flex items-center justify-center gap-1.5">
                                     <span className="text-base">⚡</span> Finalizar
                                 </Reativo>
                             </div>
