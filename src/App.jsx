@@ -297,7 +297,9 @@ const previaLembretes = (meta, { horaInicio, horaFim, intervaloHoras }) => {
     if (!Number.isFinite(ini) || !Number.isFinite(fim)) return null;
     const horas = ((fim - ini) % 24 + 24) % 24;
     const avisos = Math.floor(horas / passo) + 1;
-    const ml = Math.ceil(metaAguaEmMl(meta) / avisos / 50) * 50;
+    // Igual ao servidor: arredonda de 10 em 10 para cima, mínimo 150ml e máximo 750ml por aviso
+    const metaMl = metaAguaEmMl(meta);
+    const ml = Math.min(Math.max(Math.ceil(metaMl / avisos / 10) * 10, 150), 750, Math.ceil(metaMl / 10) * 10);
     const lista = Array.from({ length: avisos }, (_, i) => `${(ini + i * passo) % 24}h`);
     return { avisos, ml, lista };
 };
