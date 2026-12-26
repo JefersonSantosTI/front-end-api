@@ -19,6 +19,7 @@ import OnboardingNotificacao from "./components/OnboardingNotificacao";
 
 // eslint-disable-next-line no-unused-vars
 import { abrirExercicioVisual } from "./components/visual";
+import { nomeExercicio } from "./components/nomeExercicio";
 import { API_URL, VAPID_PUBLIC_KEY } from "./config";
 import { urlBase64ToUint8Array, metaAguaEmMl, previaLembretes, litros } from "./components/lembreteAgua";
 import CartaoAguaUsuario from "./components/CartaoAguaUsuario";
@@ -2153,7 +2154,7 @@ function App() {
                         const resumoExercicios = (lista = []) => {
                             const nomes = lista.map(e => e?.nome).filter(Boolean);
                             if (nomes.length === 0) return "";
-                            return nomes.slice(0, 3).join(" · ") + (nomes.length > 3 ? ` +${nomes.length - 3}` : "");
+                            return nomes.slice(0, 3).map(nomeExercicio).join(" · ") + (nomes.length > 3 ? ` +${nomes.length - 3}` : "");
                         };
                         const listaExercicios = qtdHoje > 0 ? resumoExercicios(rotinaHoje?.exercicios) : (proximo ? resumoExercicios(proximo.exs) : "");
                         const abrirTreino = () => {
@@ -2170,7 +2171,7 @@ function App() {
                         const chipsExercicios = (claro) => nomesChips.length > 0 && (
                             <div className="flex flex-wrap gap-1.5 mt-3">
                                 {nomesChips.slice(0, 3).map((nome, i) => (
-                                    <span key={i} className={`max-w-full truncate text-xs font-semibold px-2.5 py-1 rounded-lg ${claro ? "bg-neutral-950/15 text-neutral-950" : "bg-neutral-800 text-neutral-300 border border-white/5"}`}>{nome}</span>
+                                    <span key={i} className={`max-w-full truncate text-xs font-semibold px-2.5 py-1 rounded-lg ${claro ? "bg-neutral-950/15 text-neutral-950" : "bg-neutral-800 text-neutral-300 border border-white/5"}`}>{nomeExercicio(nome)}</span>
                                 ))}
                                 {nomesChips.length > 3 && (
                                     <span className={`text-xs font-bold px-2.5 py-1 rounded-lg tabular-nums ${claro ? "bg-neutral-950/25 text-neutral-950" : "bg-emerald-500/10 text-emerald-300 border border-emerald-500/20"}`}>+{nomesChips.length - 3}</span>
@@ -2785,7 +2786,7 @@ function App() {
                                             <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Soma do dia no plano da IA:</strong> {alunoEmEdicao.resumoIA.totaisPorOpcao.map(t => `opção ${t.opcao}: ${t.kcal} kcal e ${t.proteinas}g de proteína`).join(" · ")}</p>
                                         )}
                                         {alunoEmEdicao.resumoIA.exerciciosRemovidosPorLesao?.length > 0 && (
-                                            <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Evitados por lesão:</strong> {alunoEmEdicao.resumoIA.exerciciosRemovidosPorLesao.join(", ")}</p>
+                                            <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Evitados por lesão:</strong> {alunoEmEdicao.resumoIA.exerciciosRemovidosPorLesao.map(nomeExercicio).join(", ")}</p>
                                         )}
                                         {[...(alunoEmEdicao.resumoIA.alertas || []), ...(alunoEmEdicao.resumoIA.avisosIA || [])].length > 0 && (
                                             <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
@@ -3459,7 +3460,7 @@ function App() {
                                                 <div className="flex-1 min-w-0">
                                                     <div className="flex items-center gap-3">
                                                         <span className="shrink-0 w-8 h-8 rounded-lg bg-neutral-800 text-neutral-400 text-sm font-bold flex items-center justify-center tabular-nums">{i + 1}</span>
-                                                        <h4 className={`font-bold text-lg tracking-tight leading-tight ${estaconcluido || todasSeriesFeitas ? 'text-emerald-400' : 'text-neutral-50'}`}>{ex.nome}</h4>
+                                                        <h4 className={`font-bold text-lg tracking-tight leading-tight ${estaconcluido || todasSeriesFeitas ? 'text-emerald-400' : 'text-neutral-50'}`}>{nomeExercicio(ex.nome)}</h4>
                                                     </div>
 
                                                     <div className="flex flex-wrap items-center gap-2 mt-3">
@@ -3753,7 +3754,7 @@ function App() {
                                 <button onClick={() => setModalGifAberto(null)} className="absolute top-4 right-4 z-10 w-10 h-10 bg-black/60 hover:bg-red-500 text-white rounded-xl flex items-center justify-center text-sm font-black transition-colors border border-neutral-600 hover:border-red-400">✕</button>
                                 <div className="p-6 bg-gradient-to-r from-[#1c1d26] to-[#16171d] border-b-2 border-neutral-800">
                                     {/* Adicionado a interrogação por segurança: */}
-                                    <h3 className="font-black text-white uppercase text-lg pr-12 tracking-tight leading-tight">{modalGifAberto?.nome}</h3>
+                                    <h3 className="font-black text-white uppercase text-lg pr-12 tracking-tight leading-tight">{nomeExercicio(modalGifAberto?.nome)}</h3>
                                 </div>
 
                                 {/* Adicionamos flex-col e gap-4 para os vídeos ficarem alinhados um embaixo do outro */}
@@ -3787,7 +3788,7 @@ function App() {
                                     ) : (
                                         <img
                                             src={modalGifAberto?.url}
-                                            alt={modalGifAberto?.nome}
+                                            alt={nomeExercicio(modalGifAberto?.nome)}
                                             className="max-w-full rounded-xl shadow-2xl border-2 border-neutral-800"
                                         />
                                     )}

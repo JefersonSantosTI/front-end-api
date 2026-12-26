@@ -1,5 +1,6 @@
 import { useState, useEffect } from "react";
 import AvisoAjuste from "../components/AvisoAjuste";
+import { nomeExercicio } from "../components/nomeExercicio";
 
 const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, treinoIA }) => {
   const [etapaIA, setEtapaIA] = useState('escolher_objetivo');
@@ -172,7 +173,7 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
       {gifAtivo && (
         <div className="fixed inset-0 z-[9999] bg-neutral-950/95 flex flex-col items-center justify-end sm:justify-center p-0 sm:p-4" onClick={() => setGifAtivo(null)}>
           <div className="w-full max-w-sm bg-neutral-900 rounded-t-3xl sm:rounded-3xl p-4 pb-[max(1rem,env(safe-area-inset-bottom))] border border-white/5 max-h-[92vh] overflow-y-auto" onClick={e => e.stopPropagation()}>
-            <h4 className="text-center font-black uppercase text-emerald-400 mb-4 text-lg">{gifAtivo.nome}</h4>
+            <h4 className="text-center font-black uppercase text-emerald-400 mb-4 text-lg">{nomeExercicio(gifAtivo.nome)}</h4>
 
             {/* Verifica se a URL é um MP4 ou um GIF */}
             {gifAtivo.url?.includes('.mp4') ? (
@@ -380,7 +381,7 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
               </div>
             ) : (
               <div key={i} className="bg-neutral-900 border border-white/5 p-5 rounded-3xl shadow-xl">
-                <h4 className="text-base font-black uppercase italic text-white mb-3">{ex.nome}</h4>
+                <h4 className="text-base font-black uppercase italic text-white mb-3">{nomeExercicio(ex.nome)}</h4>
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="bg-emerald-500/15 text-emerald-400 border border-emerald-500/30 text-xs font-black px-3 py-1.5 rounded-lg uppercase tabular-nums">{ex.series}X {ex.reps} REPS</span>
                   {ex.descanso && <span className="bg-white/10 text-neutral-300 text-[10px] font-black px-3 py-1.5 rounded uppercase">⏱ {ex.descanso}</span>}
