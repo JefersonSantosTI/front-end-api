@@ -57,6 +57,11 @@ export default function FilaRevisao({ alunos, ocupadoId, onAprovar, onRevisar, o
                                     <Mudanca rotulo="Gordura corporal" antes={antes?.percentualGordura} depois={resumo.percentualGordura} unidade="%" casas={1} />
                                 </div>
                             )}
+                            {resumo?.enfaseTreino && (
+                                <p className="text-xs text-neutral-400">
+                                    <strong className="text-neutral-200">Treino ({resumo.enfaseTreino.genero}):</strong> {resumo.enfaseTreino.percentualInferiores}% inferiores · {resumo.enfaseTreino.percentualSuperiores}% superiores
+                                </p>
+                            )}
                             {alertas.length > 0 && (
                                 <div className="bg-amber-500/10 border border-amber-500/30 rounded-xl p-3">
                                     <p className="text-xs font-bold text-amber-400 mb-1">Confira antes de aprovar</p>

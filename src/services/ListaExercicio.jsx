@@ -19,6 +19,7 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
       meta: /hipertrof/i.test(perfil?.meta) ? "Hipertrofia" : /manuten/i.test(perfil?.meta) ? "Manutenção" : "Emagrecimento",
       diasTreino: String(perfil?.diasTreino || "5").match(/\d+/)?.[0] || "5",
       nivel: perfil?.nivel || "Intermediário",
+      genero: perfil?.genero || "",
       lesoes: perfil?.lesoes || "",
       horarioTreino: perfil?.horarioTreino || "",
       trabalhoInicio: perfil?.trabalhoInicio || "",
@@ -228,6 +229,15 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
             </label>
           </div>
 
+          <label className="text-[11px] font-black uppercase text-neutral-400">Gênero biológico
+            <select required value={reavaliacao.genero} onChange={e => setReavaliacao({ ...reavaliacao, genero: e.target.value })}
+              className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-black outline-none focus:border-emerald-500">
+              <option value="">Selecione...</option>
+              <option value="Masculino">Masculino</option>
+              <option value="Feminino">Feminino</option>
+            </select>
+          </label>
+
           <label className="text-[11px] font-black uppercase text-neutral-400">Horário do treino
             <input type="time" value={reavaliacao.horarioTreino} onChange={e => setReavaliacao({ ...reavaliacao, horarioTreino: e.target.value })}
               className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-black outline-none focus:border-emerald-500" />
@@ -305,7 +315,7 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
           <div className="bg-neutral-900 border border-emerald-500/30 rounded-2xl p-4 text-center -mt-2">
             <p className="text-[10px] text-emerald-400 uppercase font-black tracking-widest mb-1">A IA vai usar o seu cadastro</p>
             <p className="text-sm font-bold text-neutral-200">
-              {String(perfil?.diasTreino || "5").match(/\d+/)?.[0] || 5} dias/semana · {perfil?.nivel || "Intermediário"}
+              {perfil?.genero ? `${perfil.genero} · ` : ""}{String(perfil?.diasTreino || "5").match(/\d+/)?.[0] || 5} dias/semana · {perfil?.nivel || "Intermediário"}
               {perfil?.lesoes && !/^\s*(nenhuma?|n[aã]o)?\s*$/i.test(perfil.lesoes) ? ` · Protege: ${perfil.lesoes}` : " · Sem lesões"}
             </p>
             <p className="text-[10px] text-neutral-500 mt-1">Para mudar dias, nível ou lesões, edite seu perfil antes de gerar.</p>
