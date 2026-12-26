@@ -11,7 +11,7 @@ export default defineConfig({
     VitePWA({
       registerType: 'autoUpdate',
       injectRegister: 'auto',
-      includeAssets: ['favicon.ico', 'logo192.png', 'logo512.png', 'manifest-usuario.webmanifest', 'manifest-pro.webmanifest'],
+      includeAssets: ['favicon.ico', 'logo192.png', 'logo512.png', 'icone-192.png', 'icone-512.png', 'icone-maskable-512.png', 'icone-iphone-180.png', 'manifest-usuario.webmanifest', 'manifest-pro.webmanifest'],
 
       // ✅ DOIS APPS: o VitePWA NÃO gera mais um manifest único.
       // Os manifests ficam em public/ (manifest-usuario e manifest-pro) e o
