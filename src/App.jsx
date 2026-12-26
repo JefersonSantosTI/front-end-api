@@ -22,6 +22,8 @@ import { abrirExercicioVisual } from "./components/visual";
 import { API_URL, VAPID_PUBLIC_KEY } from "./config";
 import { urlBase64ToUint8Array, metaAguaEmMl, previaLembretes, litros } from "./components/lembreteAgua";
 import CartaoAguaUsuario from "./components/CartaoAguaUsuario";
+import FilaRevisao from "./components/FilaRevisao";
+import { planoParaRevisar } from "./components/rascunhoPlano";
 import RadarIA from "./components/RadarIA";
 
 // =========================================================
@@ -179,8 +181,14 @@ const calcularMetaCalorica = (perfil) => {
     const meta = (perfil.meta || "").toLowerCase();
     if (meta.includes("hipertrofia")) return Math.round(tmb * 1.4 + 400);
     if (meta.includes("performance")) return Math.round(tmb * 1.45);
-    return Math.round(tmb * 1.45 - 500);
+    return Math.round(tmb * 1.425 * 0.8); // mesma política do servidor (gasto conservador, déficit de 20%)
 };
+// O que a pessoa faz no resto do dia: entra na conta do gasto diário no servidor
+const ROTINAS_DO_DIA = [
+    { id: "sentado", nome: "Sentado a maior parte do dia" },
+    { id: "em_pe", nome: "Em pé ou andando bastante" },
+    { id: "pesado", nome: "Trabalho braçal pesado" },
+];
 const FAIXAS_IMC = [
     { largura: 14, cor: "bg-blue-500/60", nome: "Abaixo do peso", curto: "Abaixo", texto: "text-blue-400", marcador: "bg-blue-400", fundo: "bg-blue-500/10 border-blue-500/30", de: 0, ate: 18.5 },
     { largura: 26, cor: "bg-emerald-500/70", nome: "Peso normal", curto: "Normal", texto: "text-emerald-400", marcador: "bg-emerald-400", fundo: "bg-emerald-500/10 border-emerald-500/30", de: 18.5, ate: 25 },
@@ -400,6 +408,7 @@ function App() {
 
     // eslint-disable-next-line no-unused-vars
     const [modalDobrasAberto, setModalDobrasAberto] = useState(false);
+    const [revisandoPlanoId, setRevisandoPlanoId] = useState(null); // aluno com aprovação/rejeição em andamento
 
     // eslint-disable-next-line no-unused-vars
     const [dobrasForm, setDobrasForm] = useState({ triceps: '', torax: '', subescapular: '', axilar: '', iliaca: '', abdominal: '', coxa: '' });
@@ -421,7 +430,7 @@ function App() {
 
     const [perfil, setPerfil] = useState({
         nome: "Guerreiro(a)", peso: "", altura: "", idade: "", meta: "Emagrecimento",
-        genero: "Masculino", nivel: "Intermediário", diasTreino: "5", horarioTreino: "", trabalhoInicio: "", trabalhoFim: "", restricoes: "", lesoes: "",
+        genero: "Masculino", nivel: "Intermediário", diasTreino: "5", horarioTreino: "", trabalhoInicio: "", trabalhoFim: "", rotinaDia: "", restricoes: "", lesoes: "",
         imc: "0", tmb: "0", faltam: "0"
     });
 
@@ -528,7 +537,7 @@ function App() {
     const carregarAlunosAssessoria = useCallback(async () => {
         if (!personalLogado || !personalLogado._id) return;
         try {
-            const response = await fetch(`${API_URL}/personal/alunos?personalId=${personalLogado._id}`);
+            const response = await fetch(`${API_URL}/personal/alunos?personalId=${personalLogado._id}&rascunho=1`);
             if (response.ok) {
                 const dados = await response.json();
                 setAlunosPersonal(dados);
@@ -540,13 +549,13 @@ function App() {
         if (etapa === "personal") carregarAlunosAssessoria();
     }, [etapa, carregarAlunosAssessoria]);
 
-    const calcularSaude = useCallback((peso, altura, idade) => {
+    const calcularSaude = useCallback((peso, altura, idade, genero) => {
         const p = parseFloat(String(peso).replace(',', '.')) || 0;
         const a = parseAltura(altura);
         const i = parseInt(idade) || 25;
         if (p > 0 && a > 0) {
             const imc = (p / (a * a)).toFixed(1);
-            const tmb = (10 * p + (6.25 * (a * 100)) - (5 * i)).toFixed(0);
+            const tmb = (10 * p + (6.25 * (a * 100)) - (5 * i) + (/^f/i.test(genero || "") ? -161 : 5)).toFixed(0); // Mifflin-St Jeor
             const falta = (p * 0.1).toFixed(1);
             return { imc, tmb, falta };
         }
@@ -565,12 +574,12 @@ function App() {
                 setIsVip(dados.pago === true);
                 if (dados.treinoIA) setTreinoIAPescado(dados.treinoIA);
                 if (dados.peso) {
-                    const saude = calcularSaude(dados.peso, dados.altura, dados.idade);
+                    const saude = calcularSaude(dados.peso, dados.altura, dados.idade, dados.genero);
                     // ✅ Depois de uma reavaliação, o painel já mostra peso, objetivo, dias, nível e lesões novos
                     setPerfil(prev => ({
                         ...prev, nome: dados.nome || prev.nome, peso: String(dados.peso), altura: String(dados.altura), meta: dados.meta || prev.meta,
                         nivel: dados.nivel || prev.nivel, diasTreino: dados.diasTreino || prev.diasTreino,
-                        horarioTreino: dados.horarioTreino ?? prev.horarioTreino, trabalhoInicio: dados.trabalhoInicio ?? prev.trabalhoInicio, trabalhoFim: dados.trabalhoFim ?? prev.trabalhoFim, lesoes: dados.lesoes ?? prev.lesoes,
+                        horarioTreino: dados.horarioTreino ?? prev.horarioTreino, trabalhoInicio: dados.trabalhoInicio ?? prev.trabalhoInicio, trabalhoFim: dados.trabalhoFim ?? prev.trabalhoFim, rotinaDia: dados.rotinaDia ?? prev.rotinaDia, lesoes: dados.lesoes ?? prev.lesoes,
                         ...saude, ...numerosDoServidor(dados)
                     }));
                 }
@@ -594,11 +603,11 @@ function App() {
 
             // Mesmo preenchimento de antes, agora reaproveitado pelo cache e pelo servidor
             const aplicarDadosDoPerfil = (dados) => {
-                const saude = calcularSaude(dados.peso, dados.altura, dados.idade);
+                const saude = calcularSaude(dados.peso, dados.altura, dados.idade, dados.genero);
                 setPerfil({
                     nome: dados.nome || "Guerreiro(a)", peso: String(dados.peso), altura: String(dados.altura), idade: String(dados.idade || 25),
                     meta: dados.meta || "Emagrecimento", genero: dados.genero || "Masculino", nivel: dados.nivel || "Intermediário",
-                    diasTreino: dados.diasTreino || "5", horarioTreino: dados.horarioTreino || "", trabalhoInicio: dados.trabalhoInicio || "", trabalhoFim: dados.trabalhoFim || "", restricoes: dados.restricoes || "", lesoes: dados.lesoes || "", ...saude, ...numerosDoServidor(dados)
+                    diasTreino: dados.diasTreino || "5", horarioTreino: dados.horarioTreino || "", trabalhoInicio: dados.trabalhoInicio || "", trabalhoFim: dados.trabalhoFim || "", rotinaDia: dados.rotinaDia || "", restricoes: dados.restricoes || "", lesoes: dados.lesoes || "", ...saude, ...numerosDoServidor(dados)
                 });
                 setIsVip(dados.pago === true);
                 setTreinoIAPescado(dados.treinoIA || null);
@@ -885,14 +894,18 @@ function App() {
                             horarioTreino: alunoEditandoPerfil.horarioTreino,
                             trabalhoInicio: alunoEditandoPerfil.trabalhoInicio,
                             trabalhoFim: alunoEditandoPerfil.trabalhoFim,
+                            rotinaDia: alunoEditandoPerfil.rotinaDia,
                             restricoes: alunoEditandoPerfil.restricoes,
                             lesoes: alunoEditandoPerfil.lesoes,
                             // Atualiza os dados da IA
                             statusTreino: "Rascunho IA",
-                            treinoSemanal: dadosGerados.treinoSemanal,
-                            dietaPrescrita: dadosGerados.dietaPrescrita,
-                            metaAgua: dadosGerados.metaAgua,
-                            resumoIA: dadosGerados.resumoIA,
+                            // O plano atual do aluno não muda: o novo espera na fila de revisão
+                            ...(dadosGerados.planoRascunho ? { planoRascunho: dadosGerados.planoRascunho } : {
+                                treinoSemanal: dadosGerados.treinoSemanal,
+                                dietaPrescrita: dadosGerados.dietaPrescrita,
+                                metaAgua: dadosGerados.metaAgua,
+                                resumoIA: dadosGerados.resumoIA,
+                            }),
                             medidas: alunoEditandoPerfil.medidas
                         };
                     }
@@ -902,7 +915,7 @@ function App() {
                 const alertas = dadosGerados.resumoIA?.alertas || [];
                 alert(`✅ Sucesso Coach! A IA leu a nova biometria, calculou os macros e montou a estrutura do ${alunoEditandoPerfil.nome}.` +
                     (alertas.length ? `\n\n⚠️ Atenção:\n- ${alertas.join("\n- ")}` : "") +
-                    `\n\nRevise em "Revisar Plano IA" antes de enviar ao aluno.`);
+                    `\n\nO plano está em "Planos para revisar". O aluno só vê depois que você aprovar.`);
                 setObservacoesIA("");
                 setAlunoEditandoPerfil(null); // Fecha o modal
             } else {
@@ -916,7 +929,30 @@ function App() {
         }
     };
 
-    const abrirGeradorTreino = (aluno) => {
+    // Fila de revisão: aprovar publica o plano da IA para o aluno; rejeitar mantém o plano atual
+    const decidirPlanoIA = async (aluno, acao) => {
+        const alunoId = aluno.id || aluno._id;
+        if (acao === "rejeitar" && !confirm(`Rejeitar o plano da IA para ${aluno.nome}? O plano atual do aluno não muda.`)) return;
+        setRevisandoPlanoId(alunoId);
+        try {
+            const response = await fetch(`${API_URL}/aluno/${alunoId}/${acao}-plano`, {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ geradoEm: aluno.planoRascunho?.geradoEm })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                alert(data.mensagem || "Não foi possível salvar. Tente de novo.");
+                if (response.status === 409) carregarAlunosAssessoria();
+                return;
+            }
+            setAlunosPersonal(prev => prev.map(a => (a.id === alunoId || a._id === alunoId)
+                ? { ...a, statusTreino: data.statusTreino, treinoSemanal: data.treinoSemanal, dietaPrescrita: data.dietaPrescrita, metaAgua: data.metaAgua, resumoIA: data.resumoIA, planoRascunho: null }
+                : a));
+        } catch { alert("Erro de conexão ao salvar a revisão."); }
+        finally { setRevisandoPlanoId(null); }
+    };
+
+    const abrirGeradorTreino = (alunoDaLista) => {
+        const aluno = planoParaRevisar(alunoDaLista); // com rascunho da IA, o editor abre o rascunho
         setAlunoEmEdicao(aluno);
         if (aluno.treinoSemanal && aluno.treinoSemanal.length > 0) {
             setTreinoForm(montarSemanaCompleta(aluno.treinoSemanal));
@@ -962,7 +998,7 @@ function App() {
                 method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ treinoSemanal: treinoLimpo, dietaPrescrita: dietaLimpa, metaAgua: aguaForm })
             });
             if (response.ok) {
-                setAlunosPersonal(prev => prev.map(a => (a.id === alunoId || a._id === alunoId) ? { ...a, statusTreino: "Enviado", treinoSemanal: treinoLimpo, dietaPrescrita: dietaLimpa, metaAgua: aguaForm } : a));
+                setAlunosPersonal(prev => prev.map(a => (a.id === alunoId || a._id === alunoId) ? { ...a, statusTreino: "Enviado", treinoSemanal: treinoLimpo, dietaPrescrita: dietaLimpa, metaAgua: aguaForm, resumoIA: alunoEmEdicao.resumoIA, planoRascunho: null } : a));
                 alert(`Plano Semanal aplicado para ${alunoEmEdicao.nome}!`);
                 setAlunoEmEdicao(null);
             } else {
@@ -990,6 +1026,12 @@ function App() {
         const ab = parseFloat(String(dobrasForm.abdominal).replace(',', '.')) || 0;
         const co = parseFloat(String(dobrasForm.coxa).replace(',', '.')) || 0;
 
+        // As 7 dobras são obrigatórias: com alguma faltando, o % de gordura sai baixo demais
+        // e a dieta fica com calorias a mais.
+        const faltando = [["Tríceps", tr], ["Tórax", to], ["Subescapular", sub], ["Axilar Média", ax], ["Suprailíaca", il], ["Abdominal", ab], ["Coxa", co]]
+            .filter(([, v]) => !(v > 0)).map(([nomeDobra]) => nomeDobra);
+        if (faltando.length > 0 && faltando.length < 7) return alert(`Preencha as 7 dobras para o cálculo ficar certo.\n\nFaltando: ${faltando.join(", ")}`);
+
         const soma7 = tr + to + sub + ax + il + ab + co;
         const idade = parseInt(alunoEditandoPerfil?.idade || perfil.idade) || 25;
         const genero = alunoEditandoPerfil?.genero || perfil.genero || 'Masculino';
@@ -1007,7 +1049,8 @@ function App() {
 
         setAlunoEditandoPerfil(prev => prev ? {
             ...prev,
-            medidas: { ...prev.medidas, percentualGordura: bf.toFixed(1) }
+            medidas: { ...prev.medidas, percentualGordura: bf.toFixed(1) },
+            dobras: { triceps: tr, torax: to, subescapular: sub, axilar: ax, iliaca: il, abdominal: ab, coxa: co } // vai para o histórico de avaliações
         } : prev);
 
         alert(`✅ Avaliação concluída!\n\nPercentual de Gordura Estimado: ${bf.toFixed(1)}%\n\nO valor foi adicionado à ficha do aluno. Clique em "Salvar" para confirmar.`);
@@ -1302,6 +1345,7 @@ function App() {
                     horarioTreino: perfil.horarioTreino,
                     trabalhoInicio: perfil.trabalhoInicio,
                     trabalhoFim: perfil.trabalhoFim,
+                    rotinaDia: perfil.rotinaDia || "",
                     restricoes: restricoesFinais, // <-- A MÁGICA ACONTECE AQUI
                     lesoes: perfil.lesoes,
                     medidas: {}
@@ -1311,7 +1355,7 @@ function App() {
 
             if (response.ok) {
                 const dadosResp = await response.json().catch(() => ({}));
-                const saude = calcularSaude(perfil.peso, perfil.altura, perfil.idade);
+                const saude = calcularSaude(perfil.peso, perfil.altura, perfil.idade, perfil.genero);
                 // Atualiza o perfil na tela com as restrições preenchidas
                 setPerfil(prev => ({ ...prev, restricoes: restricoesFinais, ...saude, ...numerosDoServidor(dadosResp) }));
                 setEtapa("home");
@@ -1689,7 +1733,9 @@ function App() {
                             if (res.ok) {
                                 alert(data.planoPendente
                                     ? "✅ Cadastro concluído! Seu personal vai finalizar seu plano em breve. Entre no Portal do Aluno com seu WhatsApp."
-                                    : "🎉 Análise concluída! Sua ficha já está na mesa do Personal. Entre no Portal do Aluno com seu WhatsApp.");
+                                    : (data.emRevisao
+                                        ? "🎉 Análise concluída! Seu personal vai revisar o plano. Assim que ele aprovar, treino e dieta aparecem no Portal do Aluno."
+                                        : "🎉 Análise concluída! Sua ficha já está na mesa do Personal. Entre no Portal do Aluno com seu WhatsApp."));
                                 // ✅ Vai direto para o Portal do Aluno com o WhatsApp preenchido
                                 // (antes recarregava e, no navegador do personal, abria o painel dele)
                                 window.history.replaceState({}, "", CAMINHO_PRO); // ✅ fica no app PRO (aluno)
@@ -1778,6 +1824,15 @@ function App() {
                                 </label>
                             </div>
                             <p className="text-[10px] text-neutral-500 ml-1">As refeições se encaixam no seu expediente, com opções de marmita. Se não trabalha fora, deixe em branco.</p>
+                        </div>
+
+                        {/* ✅ NOVO: rotina do dia -> gasto calórico mais real */}
+                        <div className="space-y-1 pt-1">
+                            <label htmlFor="matricula-rotina" className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Como é o seu dia fora do treino?</label>
+                            <select id="matricula-rotina" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none text-neutral-50 focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 cursor-pointer transition-colors" value={perfil.rotinaDia || ""} onChange={e => setPerfil({ ...perfil, rotinaDia: e.target.value })}>
+                                <option value="">Não informado</option>
+                                {ROTINAS_DO_DIA.map(({ id, nome }) => <option key={id} value={id}>{nome}</option>)}
+                            </select>
                         </div>
 
                         <div className="space-y-1 pt-1">
@@ -1889,6 +1944,15 @@ function App() {
                                     </label>
                                 </div>
                                 <p className="text-[10px] text-neutral-500 mt-2 text-center">Opcional. Se não trabalha fora, deixe em branco.</p>
+                            </div>
+                            {/* ✅ NOVO: rotina do dia (gasto calórico mais real) */}
+                            <div className="bg-neutral-800/60 p-5 rounded-2xl border border-white/5">
+                                <label htmlFor="quiz-rotina" className="block text-xs font-bold uppercase tracking-wider text-neutral-300 mb-4 text-center">Como é o seu dia fora do treino?</label>
+                                <select id="quiz-rotina" className={`${inputBase} cursor-pointer`} value={perfil.rotinaDia || ""} onChange={(e) => setPerfil({ ...perfil, rotinaDia: e.target.value })}>
+                                    <option value="">Não informado</option>
+                                    {ROTINAS_DO_DIA.map(({ id, nome }) => <option key={id} value={id}>{nome}</option>)}
+                                </select>
+                                <p className="text-[10px] text-neutral-500 mt-2 text-center">Ajuda a acertar quantas calorias você gasta por dia.</p>
                             </div>
                             <div className="flex gap-3 mt-6">
                                 <button type="button" onClick={() => setQuizStep(1)} className="w-1/3 h-12 bg-neutral-800 border border-white/5 text-neutral-300 rounded-xl font-semibold text-sm transition-all duration-300 hover:bg-neutral-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-neutral-500">Voltar</button>
@@ -2486,6 +2550,15 @@ function App() {
                         )}
                     </section>
 
+                    {/* FILA DE REVISÃO: planos da IA esperando o personal */}
+                    <FilaRevisao
+                        alunos={alunosPersonal}
+                        ocupadoId={revisandoPlanoId}
+                        onRevisar={abrirGeradorTreino}
+                        onAprovar={(aluno) => decidirPlanoIA(aluno, "aprovar")}
+                        onRejeitar={(aluno) => decidirPlanoIA(aluno, "rejeitar")}
+                    />
+
                     {/* CARTEIRA DE CLIENTES */}
                     <section className="flex flex-col gap-4">
                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -2620,6 +2693,8 @@ function App() {
 
                                             <button type="button" onClick={() => {
                                                 setModoEdicaoBiometria(false);
+                                                // Dobras em branco a cada aluno (antes ficavam as do aluno anterior)
+                                                setDobrasForm({ triceps: '', torax: '', subescapular: '', axilar: '', iliaca: '', abdominal: '', coxa: '' });
                                                 setAlunoEditandoPerfil({
                                                     ...aluno,
                                                     peso: aluno.peso ?? "",
@@ -2711,6 +2786,9 @@ function App() {
                                             ))}
                                         </div>
                                         <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Estratégia:</strong> {alunoEmEdicao.resumoIA.estrategiaNutricional}{alunoEmEdicao.resumoIA.estrategiaTreino ? ` · ${alunoEmEdicao.resumoIA.estrategiaTreino}` : ""}</p>
+                                        {alunoEmEdicao.resumoIA.totaisPorOpcao?.length > 0 && (
+                                            <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Soma do dia no plano da IA:</strong> {alunoEmEdicao.resumoIA.totaisPorOpcao.map(t => `opção ${t.opcao}: ${t.kcal} kcal e ${t.proteinas}g de proteína`).join(" · ")}</p>
+                                        )}
                                         {alunoEmEdicao.resumoIA.exerciciosRemovidosPorLesao?.length > 0 && (
                                             <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Evitados por lesão:</strong> {alunoEmEdicao.resumoIA.exerciciosRemovidosPorLesao.join(", ")}</p>
                                         )}
@@ -2892,6 +2970,15 @@ function App() {
                                         <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Sai do Trabalho</label>
                                         <input type="time" className="w-full min-w-0 bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors [color-scheme:dark]" value={alunoEditandoPerfil.trabalhoFim || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, trabalhoFim: e.target.value })} />
                                     </div>
+                                </div>
+
+                                {/* ✅ NOVO: rotina do dia (gasto calórico mais real) */}
+                                <div className="space-y-1.5">
+                                    <label htmlFor="aluno-rotina" className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Rotina fora do treino</label>
+                                    <select id="aluno-rotina" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.rotinaDia || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, rotinaDia: e.target.value })}>
+                                        <option value="">Não informado</option>
+                                        {ROTINAS_DO_DIA.map(({ id, nome }) => <option key={id} value={id}>{nome}</option>)}
+                                    </select>
                                 </div>
 
                                 {/* ✅ NOVO: horário do treino + recado para a IA */}
@@ -3249,6 +3336,14 @@ function App() {
                 </header>
 
                 <main className="w-full max-w-md mx-auto flex-1 space-y-4 pb-36">
+                    {/* Sem plano aprovado ainda: explica por que a tela está vazia */}
+                    {!alunoLogado?.dietaPrescrita?.length && !alunoLogado?.treinoSemanal?.some(d => d.exercicios?.length) && (
+                        <section className="bg-blue-500/10 border border-blue-500/30 rounded-2xl p-4">
+                            <p className="text-sm font-semibold text-neutral-50">{alunoLogado?.statusTreino === "Rascunho IA" ? "Seu plano está em revisão" : "Seu plano está sendo preparado"}</p>
+                            <p className="text-sm text-neutral-300 mt-1">Treino, dieta e meta de água aparecem aqui assim que seu personal aprovar.</p>
+                        </section>
+                    )}
+
                     {/* RESUMO DO DIA: treino, água e check-ins num relance (toque leva à seção) */}
                     {(() => {
                         const nomeHoje = new Date().toLocaleDateString("pt-BR", { weekday: 'long' }).toLowerCase();

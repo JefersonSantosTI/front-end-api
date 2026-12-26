@@ -23,6 +23,7 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
       horarioTreino: perfil?.horarioTreino || "",
       trabalhoInicio: perfil?.trabalhoInicio || "",
       trabalhoFim: perfil?.trabalhoFim || "",
+      rotinaDia: perfil?.rotinaDia || "",
     });
     setResultadoReavaliacao(null);
     setEtapaIA('reavaliar');
@@ -242,6 +243,16 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
                 className="mt-1 w-full min-w-0 bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-black outline-none focus:border-emerald-500" />
             </label>
           </div>
+
+          <label className="text-[11px] font-black uppercase text-neutral-400">Rotina fora do treino
+            <select value={reavaliacao.rotinaDia} onChange={e => setReavaliacao({ ...reavaliacao, rotinaDia: e.target.value })}
+              className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-black outline-none focus:border-emerald-500">
+              <option value="">Não informado</option>
+              <option value="sentado">Sentado a maior parte do dia</option>
+              <option value="em_pe">Em pé ou andando bastante</option>
+              <option value="pesado">Trabalho braçal pesado</option>
+            </select>
+          </label>
 
           <label className="text-[11px] font-black uppercase text-neutral-400">Lesões ou dores
             <input value={reavaliacao.lesoes} onChange={e => setReavaliacao({ ...reavaliacao, lesoes: e.target.value })}
