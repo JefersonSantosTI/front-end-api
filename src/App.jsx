@@ -22,6 +22,7 @@ import { abrirExercicioVisual } from "./components/visual";
 import { API_URL, VAPID_PUBLIC_KEY } from "./config";
 import { urlBase64ToUint8Array, metaAguaEmMl, previaLembretes, litros } from "./components/lembreteAgua";
 import CartaoAguaUsuario from "./components/CartaoAguaUsuario";
+import RadarIA from "./components/RadarIA";
 
 // =========================================================
 // ⏱️ FETCH COM TEMPO-LIMITE + NOVA TENTATIVA
@@ -170,32 +171,6 @@ const Reativo = ({
     );
 };
 
-
-const FOCO_POR_META = {
-    emagrecimento: {
-        destaque: "a oxidação de gordura ativa",
-        extra: "priorizar a ingestão de proteínas na sua dieta de hoje",
-    },
-    hipertrofia: {
-        destaque: "o ganho de massa magra",
-        extra: "garantir proteína e calorias suficientes na sua dieta de hoje",
-    },
-    performance: {
-        destaque: "o condicionamento e a saúde",
-        extra: "equilibrar carboidratos e proteínas na sua dieta de hoje",
-    },
-};
-
-// TRECHO 1 do App.jsx: substitua as linhas 164 a 262 (de `const TextoRadar` até `const inputBase = ...;`) por este bloco.
-// Linhas 1-163 (imports, EstilosPremium, Reativo, urlBase64ToUint8Array, FOCO_POR_META) ficam IGUAIS.
-const TextoRadar = ({ perfil }) => {
-    const foco = FOCO_POR_META[(perfil.meta || "").toLowerCase()] || FOCO_POR_META.emagrecimento;
-    return (
-        <p className="text-base font-medium text-neutral-300 leading-relaxed">
-            "<span className="text-neutral-50 font-bold">{perfil.nome}</span>, seus parâmetros atuais indicam que o nosso foco principal deve ser <span className="text-emerald-400 font-bold">{foco.destaque}</span>. Já calibrei os algoritmos para {foco.extra}."
-        </p>
-    );
-};
 
 const calcularMetaCalorica = (perfil) => {
     // ✅ Usa o número calculado no servidor (o mesmo que a IA usa no chat)
@@ -2237,55 +2212,19 @@ function App() {
                     {/* RADAR DA IA (compacto) */}
                     <Reativo style={{ '--i': 2 }} className="entrada cartao-app border border-emerald-500/20 hover:border-emerald-500/40 p-5 rounded-3xl overflow-hidden">
                         <div className="absolute -top-16 -right-16 w-44 h-44 bg-emerald-500/10 rounded-full blur-3xl pointer-events-none"></div>
-                        {(() => {
-                            const foco = FOCO_POR_META[(perfil.meta || "").toLowerCase()] || FOCO_POR_META.emagrecimento;
-                            return (
-                                <>
-                                    <div className="relative flex items-center gap-3 mb-4">
-                                        <div className="relative w-10 h-10 shrink-0 rounded-2xl bg-emerald-500/10 border border-emerald-500/30 flex items-center justify-center text-emerald-400">
-                                            <Sparkles size={20} />
-                                            <span className="absolute -top-1 -right-1 flex h-3 w-3">
-                                                <span className="animate-ping motion-reduce:animate-none absolute inline-flex h-full w-full rounded-full bg-emerald-400 opacity-70"></span>
-                                                <span className="relative inline-flex rounded-full h-3 w-3 bg-emerald-500 border-2 border-neutral-900"></span>
-                                            </span>
-                                        </div>
-                                        <div className="min-w-0 flex-1">
-                                            <p className="text-base font-semibold text-neutral-50 leading-tight">Radar da Inteligência Artificial</p>
-                                            <p className="text-xs text-neutral-400 truncate mt-0.5">Personalizado para {perfil.meta || 'Emagrecimento'}</p>
-                                        </div>
-                                        <span className="shrink-0 text-[11px] font-semibold text-emerald-300 bg-emerald-500/10 border border-emerald-500/20 px-2 py-1 rounded-full">Hoje</span>
-                                    </div>
-
-                                    <div className="relative rounded-2xl bg-neutral-950/40 border border-white/5 p-4 mb-3">
-                                        <p className="text-xs font-medium text-neutral-400 mb-1">Foco de hoje</p>
-                                        <p className="text-lg font-semibold text-emerald-400 leading-snug">{foco.destaque}</p>
-                                        <p className="text-sm text-neutral-300 mt-2 leading-relaxed"><span className="text-neutral-500">Dica:</span> {foco.extra}.</p>
-                                    </div>
-
-                                    <details className="relative mb-3 group/analise">
-                                        <summary className="cursor-pointer min-h-11 text-sm font-medium text-neutral-400 hover:text-neutral-50 list-none flex items-center gap-1.5 transition-colors">
-                                            <ChevronRight size={16} className="transition-transform group-open/analise:rotate-90" /> Ver análise completa
-                                        </summary>
-                                        <div className="mt-2">
-                                            <TextoRadar perfil={perfil} />
-                                        </div>
-                                    </details>
-
-                                    <Reativo
-                                        as="button"
-                                        type="button"
-                                        onClick={() => { setPerguntaInicialChat(""); setAbaAtiva("chat"); }}
-                                        className="relative w-full h-12 bg-neutral-800/80 hover:bg-neutral-700 border border-white/5 rounded-2xl text-neutral-50 text-sm font-semibold flex items-center justify-between px-4 active:scale-[0.98]"
-                                    >
-                                        <span className="flex items-center gap-2.5">
-                                            <MessageCircle size={18} className="text-emerald-400" />
-                                            Chat & Consultoria
-                                        </span>
-                                        <ChevronRight size={18} className="text-neutral-400" />
-                                    </Reativo>
-                                </>
-                            );
-                        })()}
+                        <RadarIA perfil={perfil} whatsapp={usuario} isVip={isVip} aoPedirUpgrade={() => setBloqueado(true)} aoPerderPlano={atualizarStatusVIP} />
+                        <Reativo
+                            as="button"
+                            type="button"
+                            onClick={() => { setPerguntaInicialChat(""); setAbaAtiva("chat"); }}
+                            className="relative w-full h-12 bg-neutral-800/80 hover:bg-neutral-700 border border-white/5 rounded-2xl text-neutral-50 text-sm font-semibold flex items-center justify-between px-4 active:scale-[0.98]"
+                        >
+                            <span className="flex items-center gap-2.5">
+                                <MessageCircle size={18} className="text-emerald-400" />
+                                Chat & Consultoria
+                            </span>
+                            <ChevronRight size={18} className="text-neutral-400" />
+                        </Reativo>
                     </Reativo>
 
                         {/* PAINEL BIOMÉTRICO E CALÓRICO UNIFICADO */}
