@@ -20,6 +20,8 @@ import OnboardingNotificacao from "./components/OnboardingNotificacao";
 // eslint-disable-next-line no-unused-vars
 import { abrirExercicioVisual } from "./components/visual";
 import { API_URL, VAPID_PUBLIC_KEY } from "./config";
+import { urlBase64ToUint8Array, metaAguaEmMl, previaLembretes, litros } from "./components/lembreteAgua";
+import CartaoAguaUsuario from "./components/CartaoAguaUsuario";
 
 // =========================================================
 // ⏱️ FETCH COM TEMPO-LIMITE + NOVA TENTATIVA
@@ -168,18 +170,6 @@ const Reativo = ({
     );
 };
 
-
-// ✅ FUNÇÃO OBRIGATÓRIA PARA O PUSH FUNCIONAR NO IPHONE/ANDROID
-const urlBase64ToUint8Array = (base64String) => {
-    const padding = '='.repeat((4 - base64String.length % 4) % 4);
-    const base64 = (base64String + padding).replace(/-/g, '+').replace(/_/g, '/');
-    const rawData = window.atob(base64);
-    const outputArray = new Uint8Array(rawData.length);
-    for (let i = 0; i < rawData.length; ++i) {
-        outputArray[i] = rawData.charCodeAt(i);
-    }
-    return outputArray;
-};
 
 const FOCO_POR_META = {
     emagrecimento: {
@@ -374,25 +364,6 @@ const opcoesDaRefeicao = (ref) => {
 const numerosDoServidor = (dados) => dados?.plano
     ? { tmb: String(dados.plano.tmb), caloriasIA: dados.plano.calorias }
     : {};
-
-// 💧 Mesma conta do servidor: divide a meta pelos avisos do horário escolhido
-const metaAguaEmMl = (meta) => {
-    const n = parseFloat(String(meta || "").replace(",", ".").match(/[\d.]+/)?.[0]);
-    if (!n) return 3000;
-    return n < 100 ? Math.round(n * 1000) : Math.round(n);
-};
-const previaLembretes = (meta, { horaInicio, horaFim, intervaloHoras }) => {
-    const ini = Number(horaInicio), fim = Number(horaFim), passo = Math.max(Number(intervaloHoras) || 1, 1);
-    if (!Number.isFinite(ini) || !Number.isFinite(fim)) return null;
-    const horas = ((fim - ini) % 24 + 24) % 24;
-    const avisos = Math.floor(horas / passo) + 1;
-    // Igual ao servidor: arredonda de 10 em 10 para cima, mínimo 150ml e máximo 750ml por aviso
-    const metaMl = metaAguaEmMl(meta);
-    const ml = Math.min(Math.max(Math.ceil(metaMl / avisos / 10) * 10, 150), 750, Math.ceil(metaMl / 10) * 10);
-    const lista = Array.from({ length: avisos }, (_, i) => `${(ini + i * passo) % 24}h`);
-    return { avisos, ml, lista };
-};
-const litros = (ml) => (ml / 1000).toFixed(1).replace(".", ",");
 
 // 👋 Saudação do topo conforme a hora do aparelho
 const saudacaoDoHorario = () => {
@@ -2259,6 +2230,9 @@ function App() {
                             </Reativo>
                         );
                     })()}
+
+                    {/* 💧 LEMBRETE DE ÁGUA (plano pago; no Free aparece bloqueado com convite ao upgrade) */}
+                    <CartaoAguaUsuario whatsapp={usuario} isVip={isVip} aoPedirUpgrade={() => setBloqueado(true)} aoPerderPlano={atualizarStatusVIP} />
 
                     {/* RADAR DA IA (compacto) */}
                     <Reativo style={{ '--i': 2 }} className="entrada cartao-app border border-emerald-500/20 hover:border-emerald-500/40 p-5 rounded-3xl overflow-hidden">
