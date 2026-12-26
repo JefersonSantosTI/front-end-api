@@ -25,6 +25,7 @@ import CartaoAguaUsuario from "./components/CartaoAguaUsuario";
 import FilaRevisao from "./components/FilaRevisao";
 import { planoParaRevisar } from "./components/rascunhoPlano";
 import RadarIA from "./components/RadarIA";
+import { calcularProgressoMeta } from "./components/progressoMeta";
 
 // =========================================================
 // ⏱️ FETCH COM TEMPO-LIMITE + NOVA TENTATIVA
@@ -867,6 +868,9 @@ function App() {
                 return;
             }
 
+            // Histórico já com esta avaliação: é dele que sai o peso inicial da barra de progresso
+            const { avaliacoes } = await responseUpdate.json().catch(() => ({}));
+
             // 2. SEGUNDO: Aciona a IA com os dados novos (+ observações opcionais do personal)
             const responseIA = await fetch(`${API_URL}/aluno/${alunoId}/gerar-plano-ia-personal`, {
                 method: "POST",
@@ -882,6 +886,7 @@ function App() {
                     if (a.id === alunoId || a._id === alunoId) {
                         return {
                             ...a,
+                            ...(avaliacoes ? { avaliacoes } : {}),
                             // Atualiza a Biometria Visível
                             peso: alunoEditandoPerfil.peso,
                             altura: alunoEditandoPerfil.altura,
@@ -1399,40 +1404,11 @@ function App() {
         if (a > 3) a = a / 100; // ✅ digitou 189 (cm) em vez de 1,89 (m)
         const bf = num(alunoData.medidas?.percentualGordura);
         const feminino = /^f/i.test(String(alunoData.genero || ""));
-        const objetivoAluno = String(alunoData.objetivo || alunoData.meta || "");
         const massaMagra = bf > 0 && p > 0 ? p * (1 - bf / 100) : 0;
         const bfIdealMax = feminino ? 24 : 17; // faixa "em forma" (ACE)
 
-        let textMeta = "Manutenção / Saúde";
-        let detalheMeta = "Foco em manter o peso e melhorar a composição corporal.";
-        let progressoMeta = 100;
-
-        if (p > 0 && a > 0) {
-            if (/emagre|defini|perd|secar/i.test(objetivoAluno)) {
-                // Com dobras: peso em que ele chega no %BF ideal mantendo a massa magra.
-                // Sem dobras: topo do IMC saudável (24,9).
-                const pesoMinimoSaudavel = 20 * a * a;
-                const meta = massaMagra ? Math.max(massaMagra / (1 - bfIdealMax / 100), pesoMinimoSaudavel) : 24.9 * a * a;
-                textMeta = `Meta: ${fmt(meta)}kg`;
-                if (p <= meta) { progressoMeta = 100; detalheMeta = "🎉 Meta de peso atingida! Agora o foco é manter e definir."; }
-                else {
-                    progressoMeta = (meta / p) * 100;
-                    detalheMeta = `Faltam ${fmt(p - meta)} kg${massaMagra ? ` para chegar a ${bfIdealMax}% de gordura mantendo ${fmt(massaMagra)} kg de massa magra` : " para o IMC saudável"}. Ritmo seguro: 0,5 a 1 kg por semana.`;
-                }
-            } else if (/hipertrof|massa|ganh/i.test(objetivoAluno)) {
-                if (massaMagra) {
-                    const meta = massaMagra + (feminino ? 2 : 4); // ganho realista de massa magra em ~12 meses
-                    textMeta = `Meta: ${fmt(meta)}kg de massa magra`;
-                    progressoMeta = (massaMagra / meta) * 100;
-                    detalheMeta = `Massa magra atual: ${fmt(massaMagra)} kg. Objetivo: +${feminino ? 2 : 4} kg de músculo em cerca de 12 meses.`;
-                } else {
-                    const meta = 25 * a * a;
-                    textMeta = p < meta ? `Meta: ${fmt(meta)}kg` : "Meta: ganhar massa magra";
-                    progressoMeta = p < meta ? (p / meta) * 100 : 100;
-                    detalheMeta = p < meta ? `Faltam ${fmt(meta - p)} kg. Ritmo saudável: 0,25 a 0,5 kg por semana.` : "Faça a avaliação de dobras para acompanhar a massa magra.";
-                }
-            }
-        }
+        // Barra: 0% no peso inicial, 100% na meta (null = ainda não dá para medir)
+        const { textMeta, detalheMeta, progresso: progressoMeta, pesoInicial, caminho, etapa } = calcularProgressoMeta(alunoData);
 
         let bfPercent = 0;
         let bfColor = "bg-neutral-500";
@@ -1480,15 +1456,22 @@ function App() {
                         </p>
 
                         <div className="mb-5">
-                            <div className="flex justify-between text-xs uppercase font-bold text-neutral-300 mb-2">
+                            <div className="flex justify-between gap-3 text-xs uppercase font-bold text-neutral-300 mb-2">
                                 <span>Peso Atual: {fmt(p)}kg</span>
-                                <span className="text-emerald-400">{textMeta}</span>
+                                <span className="text-emerald-400 text-right">{textMeta}</span>
                             </div>
                             <div className="w-full bg-neutral-800 h-4 rounded-full overflow-hidden relative shadow-inner">
-                                <div className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full transition-all duration-1000 ease-out" style={{ width: `${Math.min(progressoMeta, 100)}%` }}></div>
+                                <div className="h-full bg-gradient-to-r from-blue-600 to-emerald-500 rounded-full transition-all duration-1000 ease-out" style={{ width: `${progressoMeta ?? 0}%` }}></div>
                             </div>
-                            <p className="text-[10px] font-semibold text-right mt-2 text-neutral-400 font-mono uppercase">Proximidade do objetivo: {Math.round(Math.min(progressoMeta, 100))}%</p>
+                            <div className="flex justify-between gap-3 mt-2 text-[10px] font-semibold text-neutral-400 font-mono uppercase">
+                                <span>{pesoInicial ? `Início: ${fmt(pesoInicial)}kg` : ""}</span>
+                                <span className="text-right">Progresso até a meta: {progressoMeta === null ? "--" : `${Math.floor(progressoMeta)}%`}</span>
+                            </div>
+                            {caminho && <p className="text-sm text-neutral-100 font-semibold mt-3">{caminho}</p>}
                             <p className="text-xs text-neutral-300 font-medium mt-2">{detalheMeta}</p>
+                            {etapa && (
+                                <p className="text-xs text-emerald-300 font-medium mt-3 bg-emerald-500/10 border border-emerald-500/20 rounded-xl p-3">{etapa}</p>
+                            )}
                         </div>
 
                         {bf > 0 && (
