@@ -32,7 +32,7 @@ export default function OnboardingNotificacao({ aoConcluir, aoPermitir }) {
 
     return (
         <div className="fixed inset-0 bg-neutral-950/80 flex items-center justify-center p-4 z-50 backdrop-blur-sm">
-            <div className="bg-neutral-900 border border-white/5 w-full max-w-md rounded-3xl p-6 shadow-2xl shadow-black/50 relative overflow-hidden">
+            <div className="bg-neutral-900 border border-white/5 w-full max-w-md rounded-3xl p-6 shadow-2xl shadow-black/50 relative janela-app">
 
                 <div className="absolute -top-20 -right-20 w-40 h-40 bg-blue-600/20 blur-3xl rounded-full"></div>
 

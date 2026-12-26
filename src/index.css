@@ -40,6 +40,38 @@
 }
 
 /* =========================================================================
+   🪟 JANELAS (modais) EM QUALQUER CELULAR, no navegador ou no app instalado
+   Regra: a janela nunca passa da altura visível. Se o conteúdo for maior,
+   ele rola dentro da janela, e o último botão fica acima da barra de gestos.
+   Para uma janela nova: coloque "janela-app" no cartão dentro do fixed inset-0.
+   ========================================================================= */
+.fixed.inset-0 > .janela-app,
+.fixed.inset-0:not(.overflow-y-auto) > [class*="max-h-["] {
+  /* % da área visível: 95vh no iPhone conta também o espaço atrás das barras do navegador */
+  max-height: 96%;
+}
+.janela-app {
+  overflow-x: hidden;
+  overflow-y: auto;
+  overscroll-behavior-y: contain;
+}
+/* Janela em coluna (flex): o conteúdo rola, não é espremido */
+.janela-app > * {
+  flex-shrink: 0;
+}
+/* No celular a janela encosta embaixo: respiro para a barra de gestos */
+@media (max-width: 39.99rem) {
+  .janela-base,
+  .fim-seguro {
+    padding-bottom: calc(1.5rem + env(safe-area-inset-bottom, 0px));
+  }
+}
+/* Páginas comuns: altura da tela visível, não a "tela cheia" sem as barras */
+.min-h-screen {
+  min-height: 100dvh;
+}
+
+/* =========================================================================
    📱 iPHONE / APP INSTALADO NA TELA DE INÍCIO
    A barra de status do iPhone é transparente (black-translucent) e o app
    ocupa a tela toda. Sem as regras abaixo o topo ficava embaixo do relógio
@@ -72,25 +104,20 @@ html.app-instalado body::before {
 }
 
 /* Telas cheias e janelas (fixed inset-0): começam logo abaixo da barra de
-   status e vão até o fim real da tela (100lvh), mesmo quando o iOS calcula
-   a altura errada ao abrir o app. */
+   status e terminam no fim da área que o iOS realmente DESENHA (bottom: 0).
+   Não usar 100vh/100lvh aqui: no app instalado o iOS às vezes desenha uma área
+   menor que essa medida, e o que passa dela some. Era isso que cortava os
+   botões Cancelar/Salvar no fim das janelas. */
 html.app-instalado .fixed.inset-0 {
   top: env(safe-area-inset-top, 0px);
-  bottom: auto;
-  height: calc(100lvh - env(safe-area-inset-top, 0px));
+  bottom: 0;
+  height: auto;
 }
 
 /* Telas cheias que rolam: um respiro extra no fim para o último botão não
    ficar embaixo da barrinha de gestos do iPhone. */
 html.app-instalado .fixed.inset-0.overflow-y-auto {
   padding-bottom: calc(1rem + env(safe-area-inset-bottom, 0px));
-}
-
-/* Janelas que sobem de baixo (max-h-[95vh] etc.): com a tela um pouco menor,
-   elas não podem passar da altura disponível, senão o topo (com o botão de
-   fechar) ficaria escondido. */
-html.app-instalado .fixed.inset-0:not(.overflow-y-auto) > [class*="max-h-"] {
-  max-height: 100%;
 }
 
 /* Áreas que rolam: o arrasto fica nelas e não "vaza" para a página de trás. */
@@ -105,7 +132,7 @@ html.app-instalado body {
   padding-top: env(safe-area-inset-top, 0px);
 }
 html.app-instalado .min-h-screen {
-  min-height: calc(100lvh - env(safe-area-inset-top, 0px));
+  min-height: calc(100dvh - env(safe-area-inset-top, 0px));
 }
 html.app-instalado .min-h-screen .sticky.top-0 {
   top: env(safe-area-inset-top, 0px);

@@ -475,7 +475,7 @@ function App() {
 
     const [perfil, setPerfil] = useState({
         nome: "Guerreiro(a)", peso: "", altura: "", idade: "", meta: "Emagrecimento",
-        genero: "Masculino", nivel: "Intermediário", diasTreino: "5", horarioTreino: "", restricoes: "", lesoes: "",
+        genero: "Masculino", nivel: "Intermediário", diasTreino: "5", horarioTreino: "", trabalhoInicio: "", trabalhoFim: "", restricoes: "", lesoes: "",
         imc: "0", tmb: "0", faltam: "0"
     });
 
@@ -624,7 +624,7 @@ function App() {
                     setPerfil(prev => ({
                         ...prev, nome: dados.nome || prev.nome, peso: String(dados.peso), altura: String(dados.altura), meta: dados.meta || prev.meta,
                         nivel: dados.nivel || prev.nivel, diasTreino: dados.diasTreino || prev.diasTreino,
-                        horarioTreino: dados.horarioTreino ?? prev.horarioTreino, lesoes: dados.lesoes ?? prev.lesoes,
+                        horarioTreino: dados.horarioTreino ?? prev.horarioTreino, trabalhoInicio: dados.trabalhoInicio ?? prev.trabalhoInicio, trabalhoFim: dados.trabalhoFim ?? prev.trabalhoFim, lesoes: dados.lesoes ?? prev.lesoes,
                         ...saude, ...numerosDoServidor(dados)
                     }));
                 }
@@ -652,7 +652,7 @@ function App() {
                 setPerfil({
                     nome: dados.nome || "Guerreiro(a)", peso: String(dados.peso), altura: String(dados.altura), idade: String(dados.idade || 25),
                     meta: dados.meta || "Emagrecimento", genero: dados.genero || "Masculino", nivel: dados.nivel || "Intermediário",
-                    diasTreino: dados.diasTreino || "5", horarioTreino: dados.horarioTreino || "", restricoes: dados.restricoes || "", lesoes: dados.lesoes || "", ...saude, ...numerosDoServidor(dados)
+                    diasTreino: dados.diasTreino || "5", horarioTreino: dados.horarioTreino || "", trabalhoInicio: dados.trabalhoInicio || "", trabalhoFim: dados.trabalhoFim || "", restricoes: dados.restricoes || "", lesoes: dados.lesoes || "", ...saude, ...numerosDoServidor(dados)
                 });
                 setIsVip(dados.pago === true);
                 setTreinoIAPescado(dados.treinoIA || null);
@@ -937,6 +937,8 @@ function App() {
                             nivel: alunoEditandoPerfil.nivel,
                             diasTreino: alunoEditandoPerfil.diasTreino,
                             horarioTreino: alunoEditandoPerfil.horarioTreino,
+                            trabalhoInicio: alunoEditandoPerfil.trabalhoInicio,
+                            trabalhoFim: alunoEditandoPerfil.trabalhoFim,
                             restricoes: alunoEditandoPerfil.restricoes,
                             lesoes: alunoEditandoPerfil.lesoes,
                             // Atualiza os dados da IA
@@ -976,7 +978,7 @@ function App() {
             setTreinoForm(montarSemanaCompleta([{ dia: "Segunda", exercicios: aluno.treinoPrescrito || [] }]));
         }
         // ✅ Cada refeição vira { refeicao, opcoes: [...] } e o editor mostra uma opção por linha
-        setDietaForm((aluno.dietaPrescrita || []).map(ref => ({ refeicao: ref.refeicao || "", opcoes: [...opcoesDaRefeicao(ref)] })));
+        setDietaForm((aluno.dietaPrescrita || []).map(ref => ({ refeicao: ref.refeicao || "", opcoes: [...opcoesDaRefeicao(ref)], horarioFoco: ref.horarioFoco || "" })));
         setAguaForm(aluno.metaAgua || "");
         // Abre no primeiro dia que tem treino
         const primeiroDiaComTreino = (aluno.treinoSemanal || []).find(d => d.exercicios?.length)?.dia;
@@ -1002,7 +1004,7 @@ function App() {
 
         // ✅ Limpa linhas vazias e exercícios sem nome antes de mandar para o banco
         const dietaLimpa = dietaForm
-            .map(ref => ({ refeicao: ref.refeicao.trim(), opcoes: (ref.opcoes || []).map(o => o.trim()).filter(Boolean) }))
+            .map(ref => ({ refeicao: ref.refeicao.trim(), opcoes: (ref.opcoes || []).map(o => o.trim()).filter(Boolean), horarioFoco: ref.horarioFoco || "" }))
             .filter(ref => ref.refeicao && ref.opcoes.length);
         const treinoLimpo = treinoForm.map(d => ({
             ...d,
@@ -1352,6 +1354,8 @@ function App() {
                     nivel: perfil.nivel,
                     diasTreino: perfil.diasTreino,
                     horarioTreino: perfil.horarioTreino,
+                    trabalhoInicio: perfil.trabalhoInicio,
+                    trabalhoFim: perfil.trabalhoFim,
                     restricoes: restricoesFinais, // <-- A MÁGICA ACONTECE AQUI
                     lesoes: perfil.lesoes,
                     medidas: {}
@@ -1635,7 +1639,7 @@ function App() {
         const GOOGLE_CLIENT_ID = "588566756758-75ic5m03ser1af56tr26gkeenh8qn9nc.apps.googleusercontent.com";
         return (
             <GoogleOAuthProvider clientId={GOOGLE_CLIENT_ID}>
-                <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center px-4 py-6 text-neutral-50 font-sans z-50 overflow-y-auto">
+                <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center-safe px-4 py-6 text-neutral-50 font-sans z-50 overflow-y-auto">
                     <div className="w-full max-w-sm bg-neutral-900 border border-white/5 p-6 sm:p-8 rounded-3xl shadow-2xl shadow-black/40 my-auto">
                         {!googleUser ? (
                             <>
@@ -1673,7 +1677,7 @@ function App() {
 
     if (etapa === "login_aluno") {
         return (
-            <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center px-4 py-6 text-neutral-50 font-sans z-50 overflow-y-auto">
+            <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center-safe px-4 py-6 text-neutral-50 font-sans z-50 overflow-y-auto">
                 <div className="w-full max-w-sm bg-neutral-900 border border-white/5 p-6 sm:p-8 rounded-3xl shadow-2xl shadow-black/40 my-auto">
                     <h2 className="text-2xl font-bold uppercase tracking-tight text-neutral-50 mb-4 text-center">Portal do Aluno</h2>
 
@@ -1719,7 +1723,7 @@ function App() {
 
     if (etapa === "matricula_externa") {
         return (
-            <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center p-4 md:p-6 text-neutral-200 font-sans z-50 overflow-y-auto">
+            <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center-safe p-4 md:p-6 text-neutral-200 font-sans z-50 overflow-y-auto">
                 <div className="w-full max-w-md bg-neutral-900 border border-white/5 p-6 md:p-8 rounded-3xl shadow-2xl shadow-black/40 my-auto">
                     <div className="text-center mb-8">
                         <span className="text-5xl mb-4 block opacity-90">🤖</span>
@@ -1816,6 +1820,20 @@ function App() {
                             <p className="text-[10px] text-neutral-500 ml-1">Usamos esse horário para montar suas refeições de pré e pós-treino.</p>
                         </div>
 
+                        {/* ✅ NOVO: expediente -> refeições em volta do trabalho e o que levar de marmita */}
+                        <div className="space-y-1 pt-1">
+                            <p className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Que horas você trabalha? (Opcional)</p>
+                            <div className="grid grid-cols-2 gap-3">
+                                <label className="min-w-0 text-[11px] font-medium text-neutral-500"><span className="ml-1">Entrada</span>
+                                    <input type="time" className="mt-1 w-full min-w-0 h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 text-neutral-50 transition-colors [color-scheme:dark]" value={perfil.trabalhoInicio || ""} onChange={e => setPerfil({ ...perfil, trabalhoInicio: e.target.value })} />
+                                </label>
+                                <label className="min-w-0 text-[11px] font-medium text-neutral-500"><span className="ml-1">Saída</span>
+                                    <input type="time" className="mt-1 w-full min-w-0 h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 text-neutral-50 transition-colors [color-scheme:dark]" value={perfil.trabalhoFim || ""} onChange={e => setPerfil({ ...perfil, trabalhoFim: e.target.value })} />
+                                </label>
+                            </div>
+                            <p className="text-[10px] text-neutral-500 ml-1">As refeições se encaixam no seu expediente, com opções de marmita. Se não trabalha fora, deixe em branco.</p>
+                        </div>
+
                         <div className="space-y-1 pt-1">
                             <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Restrições Alimentares? (Opcional)</label>
                             <input type="text" placeholder="Ex: Vegano, Intolerante a lactose..." className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, restricoes: e.target.value })} />
@@ -1842,7 +1860,7 @@ function App() {
         quizStep, setQuizStep, perfil, setPerfil, alimentosFavoritos,
         toggleAlimento, avançarQuiz, finalizarQuiz,
     }) => (
-        <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center p-4 md:p-8 text-neutral-200 z-50 overflow-y-auto font-sans">
+        <div className="fixed inset-0 bg-neutral-950 flex flex-col items-center justify-center-safe p-4 md:p-8 text-neutral-200 z-50 overflow-y-auto font-sans">
             <EstilosPremium />
             <div className="entrada-card w-full max-w-md bg-neutral-900 border border-white/5 p-6 md:p-8 rounded-3xl shadow-[0_24px_60px_-20px_rgba(0,0,0,0.8)] my-auto relative">
                 <div className="flex justify-between items-center mb-6">
@@ -1912,6 +1930,19 @@ function App() {
                                 <p className="text-xs font-bold uppercase tracking-wider text-neutral-300 mb-4 text-center">Que horas você costuma treinar?</p>
                                 <input type="time" className={`${inputBase} font-bold text-center text-lg [color-scheme:dark]`} value={perfil.horarioTreino || ""} onChange={(e) => setPerfil({ ...perfil, horarioTreino: e.target.value })} />
                                 <p className="text-[10px] text-neutral-500 mt-2 text-center">Opcional, mas deixa sua dieta muito mais certeira.</p>
+                            </div>
+                            {/* ✅ NOVO: expediente (refeições em volta do trabalho) */}
+                            <div className="bg-neutral-800/60 p-5 rounded-2xl border border-white/5">
+                                <p className="text-xs font-bold uppercase tracking-wider text-neutral-300 mb-4 text-center">Que horas você trabalha?</p>
+                                <div className="grid grid-cols-2 gap-3">
+                                    <label className="min-w-0 text-[11px] text-neutral-500 text-center">Entrada
+                                        <input type="time" className={`${inputBase} mt-1 min-w-0 font-bold text-center text-lg [color-scheme:dark]`} value={perfil.trabalhoInicio || ""} onChange={(e) => setPerfil({ ...perfil, trabalhoInicio: e.target.value })} />
+                                    </label>
+                                    <label className="min-w-0 text-[11px] text-neutral-500 text-center">Saída
+                                        <input type="time" className={`${inputBase} mt-1 min-w-0 font-bold text-center text-lg [color-scheme:dark]`} value={perfil.trabalhoFim || ""} onChange={(e) => setPerfil({ ...perfil, trabalhoFim: e.target.value })} />
+                                    </label>
+                                </div>
+                                <p className="text-[10px] text-neutral-500 mt-2 text-center">Opcional. Se não trabalha fora, deixe em branco.</p>
                             </div>
                             <div className="flex gap-3 mt-6">
                                 <button type="button" onClick={() => setQuizStep(1)} className="w-1/3 h-12 bg-neutral-800 border border-white/5 text-neutral-300 rounded-xl font-semibold text-sm transition-all duration-300 hover:bg-neutral-700 active:scale-95 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-offset-2 focus-visible:ring-offset-neutral-900 focus-visible:ring-neutral-500">Voltar</button>
@@ -2743,7 +2774,7 @@ function App() {
 
 
 
-                            <form onSubmit={salvarTreinoPersonal} className="flex-1 overflow-y-auto p-6 md:p-8 space-y-8 custom-scrollbar">
+                            <form onSubmit={salvarTreinoPersonal} className="fim-seguro flex-1 overflow-y-auto p-6 md:p-8 space-y-8 custom-scrollbar">
 
                                 {/* ✅ NOVO: RESUMO TÉCNICO DA IA (números que ela usou + alertas para revisar) */}
                                 {alunoEmEdicao.resumoIA && (
@@ -2876,7 +2907,7 @@ function App() {
                                 </div>
                                 <button type="button" onClick={() => setAlunoEditandoPerfil(null)} className="text-neutral-400 hover:text-neutral-50 text-xs font-bold uppercase bg-neutral-900 border border-white/10 px-4 py-2 rounded-xl transition-colors shadow-sm">✕ Fechar</button>
                             </header>
-                            <form onSubmit={atualizarBiometriaAluno} className="flex-1 overflow-y-auto p-6 md:p-8 space-y-6 custom-scrollbar">
+                            <form onSubmit={atualizarBiometriaAluno} className="fim-seguro flex-1 overflow-y-auto p-6 md:p-8 space-y-6 custom-scrollbar">
 
                                 <div className="grid grid-cols-3 gap-4">
                                     <div className="space-y-1.5">
@@ -2936,6 +2967,18 @@ function App() {
                                 <div className="space-y-1.5">
                                     <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Dores ou Lesões</label>
                                     <input type="text" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.lesoes || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, lesoes: e.target.value })} placeholder="Nenhuma" />
+                                </div>
+
+                                {/* ✅ NOVO: expediente do aluno (a IA encaixa as refeições em volta do trabalho) */}
+                                <div className="grid grid-cols-2 gap-4">
+                                    <div className="space-y-1.5 min-w-0">
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Entra no Trabalho</label>
+                                        <input type="time" className="w-full min-w-0 bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors [color-scheme:dark]" value={alunoEditandoPerfil.trabalhoInicio || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, trabalhoInicio: e.target.value })} />
+                                    </div>
+                                    <div className="space-y-1.5 min-w-0">
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Sai do Trabalho</label>
+                                        <input type="time" className="w-full min-w-0 bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors [color-scheme:dark]" value={alunoEditandoPerfil.trabalhoFim || ""} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, trabalhoFim: e.target.value })} />
+                                    </div>
                                 </div>
 
                                 {/* ✅ NOVO: horário do treino + recado para a IA */}
@@ -3045,7 +3088,7 @@ function App() {
                 {/* MODAL DETALHES DO FEEDBACK (RPE E RESPOSTAS) */}
                 {alunoVerFeedback && (
                     <div className="fixed inset-0 z-[100] bg-neutral-950/85 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4" onClick={() => setAlunoVerFeedback(null)}>
-                        <div className="w-full max-w-sm bg-neutral-900 border border-white/5 rounded-t-3xl sm:rounded-3xl p-6 relative shadow-2xl" onClick={e => e.stopPropagation()}>
+                        <div className="janela-app janela-base w-full max-w-sm bg-neutral-900 border border-white/5 rounded-t-3xl sm:rounded-3xl p-6 relative shadow-2xl" onClick={e => e.stopPropagation()}>
                             <button onClick={() => setAlunoVerFeedback(null)} className="absolute top-5 right-5 text-neutral-400 hover:text-neutral-50 font-bold bg-neutral-800 w-8 h-8 rounded-lg flex items-center justify-center">✕</button>
 
                             <div className="flex items-center gap-4 mb-6 border-b border-white/5 pb-5">
@@ -3148,7 +3191,7 @@ function App() {
                 {/* CALCULADORA DE DOBRAS (ANTROPOMETRIA) */}
                 {modalDobrasAberto && (
                     <div className="fixed inset-0 z-[1000] bg-neutral-950/90 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-                        <div className="w-full max-w-sm bg-neutral-900 border border-blue-500/40 rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl relative">
+                        <div className="janela-app janela-base w-full max-w-sm bg-neutral-900 border border-blue-500/40 rounded-t-3xl sm:rounded-3xl p-6 shadow-2xl relative">
                             <button onClick={() => setModalDobrasAberto(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-50 font-bold bg-neutral-800/70 border border-white/10 w-8 h-8 rounded-lg flex items-center justify-center transition-colors">✕</button>
 
                             <div className="flex items-center gap-4 mb-6 border-b border-white/5 pb-4">
@@ -3180,7 +3223,7 @@ function App() {
                 {/* ✅ TELA DE BLOQUEIO DE PLANOS DA KIWIFY */}
                 {modalPlanosPersonal && (
                     <div className="fixed inset-0 z-[500] bg-neutral-950/90 backdrop-blur-md flex items-end sm:items-center justify-center p-0 sm:p-4">
-                        <div className="w-full max-w-md bg-neutral-900 border border-emerald-500/40 p-8 rounded-t-3xl sm:rounded-3xl shadow-[0_0_50px_rgba(16,185,129,0.2)] relative text-center">
+                        <div className="janela-app janela-base w-full max-w-md bg-neutral-900 border border-emerald-500/40 p-8 rounded-t-3xl sm:rounded-3xl shadow-[0_0_50px_rgba(16,185,129,0.2)] relative text-center">
                             <button onClick={() => setModalPlanosPersonal(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-50 font-bold bg-neutral-800 w-8 h-8 rounded-lg">✕</button>
 
                             <span className="text-5xl block mb-4">🔒</span>
@@ -3219,7 +3262,7 @@ function App() {
                 {/* MODAL DE CADASTRAR NOVO ALUNO */}
                 {modalNovoAluno && (
                     <div className="fixed inset-0 z-[1000] bg-neutral-950/90 backdrop-blur-sm flex items-end sm:items-center justify-center p-0 sm:p-4">
-                        <div className="w-full max-w-md bg-neutral-900 border border-emerald-500/40 rounded-t-3xl sm:rounded-3xl p-6 md:p-8 shadow-2xl relative">
+                        <div className="janela-app janela-base w-full max-w-md bg-neutral-900 border border-emerald-500/40 rounded-t-3xl sm:rounded-3xl p-6 md:p-8 shadow-2xl relative">
                             <button onClick={() => setModalNovoAluno(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-neutral-50 font-bold bg-neutral-800/70 border border-white/10 w-8 h-8 rounded-lg flex items-center justify-center transition-colors">✕</button>
 
                             <div className="mb-6 border-b border-white/5 pb-4">
@@ -3626,12 +3669,31 @@ function App() {
                                     <p className="text-xs text-neutral-500 mt-0.5">{alunoLogado.dietaPrescrita.length} refeições · toque para ver as opções</p>
                                 </div>
                             </div>
+                            {/* ✅ NOVO: metas do dia calculadas pela IA (calorias e macros) */}
+                            {alunoLogado.resumoIA?.calorias > 0 && (
+                                <div className="grid grid-cols-4 gap-2 text-center">
+                                    {[
+                                        ["Kcal/dia", alunoLogado.resumoIA.calorias],
+                                        ["Proteína", `${alunoLogado.resumoIA.macros?.proteinas ?? "-"}g`],
+                                        ["Carbo", `${alunoLogado.resumoIA.macros?.carboidratos ?? "-"}g`],
+                                        ["Gordura", `${alunoLogado.resumoIA.macros?.gorduras ?? "-"}g`],
+                                    ].map(([rotulo, valor]) => (
+                                        <div key={rotulo} className="min-w-0 bg-neutral-800/60 border border-white/5 rounded-xl px-1 py-2.5">
+                                            <p className="text-sm font-bold tabular-nums text-neutral-50">{valor}</p>
+                                            <p className="text-[10px] font-medium text-neutral-400 mt-0.5">{rotulo}</p>
+                                        </div>
+                                    ))}
+                                </div>
+                            )}
                             <div className="space-y-2">
                                 {alunoLogado.dietaPrescrita.map((ref, idx) => (
                                     <details key={idx} open={idx === 0} className="bg-neutral-800/60 border border-white/5 rounded-2xl group/refeicao">
-                                        <summary className="cursor-pointer list-none min-h-12 px-4 flex items-center justify-between">
-                                            <p className="text-sm font-bold text-neutral-50 uppercase tracking-tight">{ref.refeicao}</p>
-                                            <ChevronRight size={16} className="text-neutral-400 transition-transform group-open/refeicao:rotate-90" />
+                                        <summary className="cursor-pointer list-none min-h-12 px-4 py-2 flex items-center justify-between gap-3">
+                                            <div className="min-w-0">
+                                                <p className="text-sm font-bold text-neutral-50 uppercase tracking-tight">{ref.refeicao}</p>
+                                                {ref.horarioFoco && <p className="text-xs font-medium text-emerald-400 mt-0.5">{ref.horarioFoco}</p>}
+                                            </div>
+                                            <ChevronRight size={16} className="shrink-0 text-neutral-400 transition-transform group-open/refeicao:rotate-90" />
                                         </summary>
                                         {/* ✅ Mostra as 3 opções da IA (antes só lia "itens", que ficava vazio) */}
                                         <ul className="space-y-2 px-3 pb-3">
@@ -3642,6 +3704,17 @@ function App() {
                                     </details>
                                 ))}
                             </div>
+                            {alunoLogado.resumoIA?.dicas?.length > 0 && (
+                                <details className="bg-neutral-800/60 border border-white/5 rounded-2xl group/dicas">
+                                    <summary className="cursor-pointer list-none min-h-12 px-4 flex items-center justify-between gap-3">
+                                        <p className="text-sm font-semibold text-neutral-200">💡 Dicas para seguir o plano</p>
+                                        <ChevronRight size={16} className="shrink-0 text-neutral-400 transition-transform group-open/dicas:rotate-90" />
+                                    </summary>
+                                    <ul className="list-disc space-y-1.5 pl-8 pr-4 pb-4 text-sm text-neutral-300 leading-relaxed">
+                                        {alunoLogado.resumoIA.dicas.map((dica, i) => <li key={i}>{dica}</li>)}
+                                    </ul>
+                                </details>
+                            )}
                             <div className="bg-emerald-500/10 border border-emerald-500/20 p-4 rounded-2xl text-center">
                                 <p className="text-sm font-semibold uppercase tracking-wide text-emerald-400 mb-1 flex items-center justify-center gap-2"><ShoppingBasket size={16} /> Facilite sua Dieta!</p>
                                 <p className="text-sm font-medium text-neutral-300 mb-3 leading-relaxed">Peça as carnes, frutas e verduras do seu plano sem sair de casa e sem perder o foco na semana.</p>
@@ -3671,7 +3744,7 @@ function App() {
                     {/* MODAL LIMPO E INTELIGENTE COM SUPORTE A 2 VÍDEOS */}
                     {modalGifAberto && (
                         <div className="fixed inset-0 z-[100] bg-black/95 backdrop-blur-md flex items-center justify-center p-4" onClick={() => setModalGifAberto(null)}>
-                            <div className="w-full max-w-sm bg-[#16171d] border-2 border-sky-500/50 rounded-3xl overflow-hidden shadow-[0_0_40px_rgba(14,165,233,0.3)] relative" onClick={e => e.stopPropagation()}>
+                            <div className="janela-app w-full max-w-sm bg-[#16171d] border-2 border-sky-500/50 rounded-3xl shadow-[0_0_40px_rgba(14,165,233,0.3)] relative" onClick={e => e.stopPropagation()}>
                                 <button onClick={() => setModalGifAberto(null)} className="absolute top-4 right-4 z-10 w-10 h-10 bg-black/60 hover:bg-red-500 text-white rounded-xl flex items-center justify-center text-sm font-black transition-colors border border-neutral-600 hover:border-red-400">✕</button>
                                 <div className="p-6 bg-gradient-to-r from-[#1c1d26] to-[#16171d] border-b-2 border-neutral-800">
                                     {/* Adicionado a interrogação por segurança: */}
@@ -3775,7 +3848,7 @@ function App() {
                     {/* 📸 NOVO MODAL: CARD DE COMPARTILHAMENTO DO INSTAGRAM */}
                     {modalShareAberto && dadosShare && (
                         <div className="fixed inset-0 z-[1000] bg-black/95 backdrop-blur-md flex items-center justify-center p-6" onClick={() => setModalShareAberto(false)}>
-                            <div className="w-full max-w-[340px] bg-gradient-to-br from-neutral-900 to-[#0d0e12] border-2 border-emerald-500/40 rounded-[2rem] p-6 md:p-8 relative shadow-[0_0_60px_rgba(16,185,129,0.3)] flex flex-col items-center" onClick={e => e.stopPropagation()}>
+                            <div className="janela-app w-full max-w-[340px] bg-gradient-to-br from-neutral-900 to-[#0d0e12] border-2 border-emerald-500/40 rounded-[2rem] p-6 md:p-8 relative shadow-[0_0_60px_rgba(16,185,129,0.3)] flex flex-col items-center" onClick={e => e.stopPropagation()}>
                                 <button onClick={() => setModalShareAberto(false)} className="absolute top-4 right-4 text-neutral-400 hover:text-white font-black bg-neutral-800 w-10 h-10 rounded-xl flex items-center justify-center z-10 border border-neutral-700">✕</button>
 
                                 {/* O "Story" Card que o aluno vai printar/compartilhar */}
