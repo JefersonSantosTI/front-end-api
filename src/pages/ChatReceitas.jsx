@@ -106,6 +106,8 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
                     nivel: perfil?.nivel || undefined,
                     diasTreino: perfil?.diasTreino || undefined,
                     horarioTreino: perfil?.horarioTreino || undefined,
+                    trabalhoInicio: perfil?.trabalhoInicio || undefined,
+                    trabalhoFim: perfil?.trabalhoFim || undefined,
                     restricoes: perfil?.restricoes || undefined,
                     lesoes: perfil?.lesoes || undefined
                 }

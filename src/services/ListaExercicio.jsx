@@ -21,6 +21,8 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
       nivel: perfil?.nivel || "Intermediário",
       lesoes: perfil?.lesoes || "",
       horarioTreino: perfil?.horarioTreino || "",
+      trabalhoInicio: perfil?.trabalhoInicio || "",
+      trabalhoFim: perfil?.trabalhoFim || "",
     });
     setResultadoReavaliacao(null);
     setEtapaIA('reavaliar');
@@ -229,6 +231,17 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
             <input type="time" value={reavaliacao.horarioTreino} onChange={e => setReavaliacao({ ...reavaliacao, horarioTreino: e.target.value })}
               className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-black outline-none focus:border-emerald-500" />
           </label>
+
+          <div className="grid grid-cols-2 gap-3">
+            <label className="min-w-0 text-[11px] font-black uppercase text-neutral-400">Entra no trabalho
+              <input type="time" value={reavaliacao.trabalhoInicio} onChange={e => setReavaliacao({ ...reavaliacao, trabalhoInicio: e.target.value })}
+                className="mt-1 w-full min-w-0 bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-black outline-none focus:border-emerald-500" />
+            </label>
+            <label className="min-w-0 text-[11px] font-black uppercase text-neutral-400">Sai do trabalho
+              <input type="time" value={reavaliacao.trabalhoFim} onChange={e => setReavaliacao({ ...reavaliacao, trabalhoFim: e.target.value })}
+                className="mt-1 w-full min-w-0 bg-neutral-800 border border-white/5 rounded-xl p-3 text-white font-black outline-none focus:border-emerald-500" />
+            </label>
+          </div>
 
           <label className="text-[11px] font-black uppercase text-neutral-400">Lesões ou dores
             <input value={reavaliacao.lesoes} onChange={e => setReavaliacao({ ...reavaliacao, lesoes: e.target.value })}
