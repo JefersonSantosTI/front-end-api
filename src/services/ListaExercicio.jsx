@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import AvisoAjuste from "../components/AvisoAjuste";
 
 const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, treinoIA }) => {
   const [etapaIA, setEtapaIA] = useState('escolher_objetivo');
@@ -289,6 +290,7 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
           <div className="bg-emerald-600/10 border border-emerald-500/30 rounded-2xl p-4">
             <p className="text-sm font-bold text-neutral-100">{resultadoReavaliacao.sugestao}</p>
           </div>
+          <AvisoAjuste ajuste={resultadoReavaliacao.plano?.ajusteObjetivo} />
           {resultadoReavaliacao.exerciciosRemovidosPorLesao?.length > 0 && (
             <p className="text-[11px] text-amber-300 font-bold">🩹 Evitados por lesão: {resultadoReavaliacao.exerciciosRemovidosPorLesao.join(", ")}</p>
           )}

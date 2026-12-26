@@ -23,6 +23,9 @@ import { API_URL, VAPID_PUBLIC_KEY } from "./config";
 import { urlBase64ToUint8Array, metaAguaEmMl, previaLembretes, litros } from "./components/lembreteAgua";
 import CartaoAguaUsuario from "./components/CartaoAguaUsuario";
 import FilaRevisao from "./components/FilaRevisao";
+import AvisoAjuste from "./components/AvisoAjuste";
+import DicaAltura from "./components/DicaAltura";
+import { parseAltura, alturaValida, AVISO_ALTURA } from "./components/altura";
 import { planoParaRevisar } from "./components/rascunhoPlano";
 import RadarIA from "./components/RadarIA";
 import { calcularProgressoMeta } from "./components/progressoMeta";
@@ -55,8 +58,6 @@ const CHAVE_CACHE_PERFIL = "treino_fit_perfil_cache";
 const DIAS_SEMANA = ['Segunda', 'Terça', 'Quarta', 'Quinta', 'Sexta', 'Sábado', 'Domingo'];
 
 const parseNumeroSeguro = (val) => Number(String(val).replace(',', '.')) || 0;
-// ✅ Altura sempre em METROS: quem digita 189 (cm) vira 1.89
-const parseAltura = (val) => { const n = parseNumeroSeguro(val); return n > 3 ? Number((n / 100).toFixed(2)) : n; };
 
 const EstilosPremium = () => (
 
@@ -180,6 +181,9 @@ const calcularMetaCalorica = (perfil) => {
     if (Number(perfil.caloriasIA) > 0) return perfil.caloriasIA;
     const tmb = Number(perfil.tmb) || 0;
     const meta = (perfil.meta || "").toLowerCase();
+    // Hipertrofia com IMC >= 25: recomposição corporal, sem superávit (mesma política do servidor)
+    const imc = Number(perfil.imc) || 0;
+    if (meta.includes("hipertrofia") && imc >= 25 && Number(perfil.idade) >= 18) return Math.round(tmb * 1.425 * (imc >= 30 ? 0.85 : 0.9));
     if (meta.includes("hipertrofia")) return Math.round(tmb * 1.4 + 400);
     if (meta.includes("performance")) return Math.round(tmb * 1.45);
     return Math.round(tmb * 1.425 * 0.8); // mesma política do servidor (gasto conservador, déficit de 20%)
@@ -346,7 +350,7 @@ const opcoesDaRefeicao = (ref) => {
 
 // ✅ Números calculados no servidor (os mesmos que a IA usa no chat e na dieta)
 const numerosDoServidor = (dados) => dados?.plano
-    ? { tmb: String(dados.plano.tmb), caloriasIA: dados.plano.calorias }
+    ? { tmb: String(dados.plano.tmb), caloriasIA: dados.plano.calorias, ajusteObjetivo: dados.plano.ajusteObjetivo || null }
     : {};
 
 // 👋 Saudação do topo conforme a hora do aparelho
@@ -839,6 +843,7 @@ function App() {
 
     const atualizarBiometriaAluno = async (e) => {
         e.preventDefault();
+        if (!alturaValida(alunoEditandoPerfil.altura)) return alert(AVISO_ALTURA);
         setIsRecalculando(true);
         const alunoId = alunoEditandoPerfil.id || alunoEditandoPerfil._id;
 
@@ -889,7 +894,7 @@ function App() {
                             ...(avaliacoes ? { avaliacoes } : {}),
                             // Atualiza a Biometria Visível
                             peso: alunoEditandoPerfil.peso,
-                            altura: alunoEditandoPerfil.altura,
+                            altura: parseAltura(alunoEditandoPerfil.altura),
                             idade: alunoEditandoPerfil.idade,
                             genero: alunoEditandoPerfil.genero,
                             objetivo: alunoEditandoPerfil.objetivo,
@@ -1326,6 +1331,7 @@ function App() {
     const salvarOnboarding = async (e) => {
         e.preventDefault();
         if (!perfil.nome || !perfil.peso || !perfil.altura || !perfil.idade) { alert("Preencha todos os campos!"); return; }
+        if (!alturaValida(perfil.altura)) { alert(AVISO_ALTURA); return; }
 
         const preferenciasIA = alimentosFavoritos.length > 0
             ? `Alimentos OBRIGATÓRIOS na dieta: ${alimentosFavoritos.join(", ")}.`
@@ -1362,7 +1368,7 @@ function App() {
                 const dadosResp = await response.json().catch(() => ({}));
                 const saude = calcularSaude(perfil.peso, perfil.altura, perfil.idade, perfil.genero);
                 // Atualiza o perfil na tela com as restrições preenchidas
-                setPerfil(prev => ({ ...prev, restricoes: restricoesFinais, ...saude, ...numerosDoServidor(dadosResp) }));
+                setPerfil(prev => ({ ...prev, altura: String(parseAltura(prev.altura)), restricoes: restricoesFinais, ...saude, ...numerosDoServidor(dadosResp) }));
                 setEtapa("home");
             }
         } catch {
@@ -1706,6 +1712,7 @@ function App() {
                     <form onSubmit={async (e) => {
                         e.preventDefault();
                         if (enviandoMatricula) return;
+                        if (!alturaValida(perfil.altura)) return alert(AVISO_ALTURA);
                         setEnviandoMatricula(true);
                         try {
                             const urlParams = new URLSearchParams(window.location.search);
@@ -1749,14 +1756,15 @@ function App() {
                                 <input required type="text" inputMode="decimal" placeholder="Ex: 80.5" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 text-center transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, peso: e.target.value })} />
                             </div>
                             <div className="space-y-1">
-                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Altura (m)</label>
-                                <input required type="text" inputMode="decimal" placeholder="Ex: 1.75" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 text-center transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, altura: e.target.value })} />
+                                <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Altura</label>
+                                <input required type="text" inputMode="decimal" placeholder="1,60 ou 160" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 text-center transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, altura: e.target.value })} />
                             </div>
                             <div className="space-y-1">
                                 <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Idade</label>
                                 <input required type="number" placeholder="Ex: 28" className="w-full h-12 bg-neutral-800 border border-white/5 px-4 rounded-xl text-base font-medium outline-none focus:border-emerald-500 focus:ring-2 focus:ring-emerald-500/30 placeholder-neutral-500 text-center transition-colors text-neutral-100" onChange={e => setPerfil({ ...perfil, idade: e.target.value })} />
                             </div>
                         </div>
+                        <DicaAltura altura={perfil.altura} />
 
                         <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 pt-1">
                             <div className="space-y-1">
@@ -2011,10 +2019,11 @@ function App() {
                                     <input required type="text" inputMode="decimal" placeholder="Ex: 75.5" className={`${inputBase} font-semibold text-center`} value={perfil.peso} onChange={(e) => setPerfil({ ...perfil, peso: e.target.value })} />
                                 </div>
                                 <div className="space-y-1">
-                                    <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Altura (m)</label>
-                                    <input required type="text" inputMode="decimal" placeholder="Ex: 1.75" className={`${inputBase} font-semibold text-center`} value={perfil.altura} onChange={(e) => setPerfil({ ...perfil, altura: e.target.value })} />
+                                    <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Altura</label>
+                                    <input required type="text" inputMode="decimal" placeholder="1,60 ou 160" className={`${inputBase} font-semibold text-center`} value={perfil.altura} onChange={(e) => setPerfil({ ...perfil, altura: e.target.value })} />
                                 </div>
                             </div>
+                            <DicaAltura altura={perfil.altura} />
 
                             <div className="space-y-1 pt-1">
                                 <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Restrições Alimentares? (Opcional)</label>
@@ -2305,6 +2314,8 @@ function App() {
                                     <span className="text-xs text-neutral-500">Kcal / Dia · {perfil.meta || 'Emagrecimento'}</span>
                                 </div>
                             </div>
+
+                            <AvisoAjuste ajuste={perfil.ajusteObjetivo} className="mt-2" />
 
                             {/* Medidas em pílulas compactas */}
                             <div className="grid grid-cols-2 gap-2 mt-2">
@@ -2768,6 +2779,7 @@ function App() {
                                                 </div>
                                             ))}
                                         </div>
+                                        <AvisoAjuste ajuste={alunoEmEdicao.resumoIA.ajusteObjetivo} />
                                         <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Estratégia:</strong> {alunoEmEdicao.resumoIA.estrategiaNutricional}{alunoEmEdicao.resumoIA.estrategiaTreino ? ` · ${alunoEmEdicao.resumoIA.estrategiaTreino}` : ""}</p>
                                         {alunoEmEdicao.resumoIA.totaisPorOpcao?.length > 0 && (
                                             <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Soma do dia no plano da IA:</strong> {alunoEmEdicao.resumoIA.totaisPorOpcao.map(t => `opção ${t.opcao}: ${t.kcal} kcal e ${t.proteinas}g de proteína`).join(" · ")}</p>
@@ -2889,7 +2901,7 @@ function App() {
                                         <input required type="text" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={alunoEditandoPerfil.peso} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, peso: e.target.value })} />
                                     </div>
                                     <div className="space-y-1.5">
-                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Altura (m)</label>
+                                        <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Altura</label>
                                         <input required type="text" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={alunoEditandoPerfil.altura} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, altura: e.target.value })} />
                                     </div>
                                     <div className="space-y-1.5">
@@ -2897,6 +2909,7 @@ function App() {
                                         <input required type="number" className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors text-center" value={alunoEditandoPerfil.idade} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, idade: e.target.value })} />
                                     </div>
                                 </div>
+                                <DicaAltura altura={alunoEditandoPerfil.altura} />
 
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
@@ -3676,6 +3689,7 @@ function App() {
                                     ))}
                                 </div>
                             )}
+                            <AvisoAjuste ajuste={alunoLogado.resumoIA?.ajusteObjetivo} />
                             <div className="space-y-2">
                                 {alunoLogado.dietaPrescrita.map((ref, idx) => (
                                     <details key={idx} open={idx === 0} className="bg-neutral-800/60 border border-white/5 rounded-2xl group/refeicao">

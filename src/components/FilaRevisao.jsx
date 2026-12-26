@@ -1,4 +1,5 @@
 import { Check, Pencil, X } from "lucide-react";
+import AvisoAjuste from "./AvisoAjuste";
 import { planoParaRevisar } from "./rascunhoPlano";
 
 const numero = (v, casas = 0) => Number(v).toLocaleString("pt-BR", { maximumFractionDigits: casas });
@@ -66,6 +67,7 @@ export default function FilaRevisao({ alunos, ocupadoId, onAprovar, onRevisar, o
                                     </ul>
                                 </div>
                             )}
+                            <AvisoAjuste ajuste={resumo?.ajusteObjetivo} />
                             <div className="grid grid-cols-2 gap-2 mt-auto">
                                 <button type="button" disabled={ocupado} onClick={() => onRevisar(aluno)} className="h-12 bg-neutral-800 hover:bg-neutral-700 border border-white/5 text-neutral-50 text-sm font-semibold rounded-xl transition-colors flex items-center justify-center gap-2 active:scale-95 disabled:opacity-50">
                                     <Pencil size={16} /> Ver e editar
