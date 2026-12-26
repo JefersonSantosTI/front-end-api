@@ -54,7 +54,8 @@ const listaDaMeta = (meta = "") => {
 // Mesmo fuso do servidor: a mensagem vira à meia-noite de São Paulo
 export const diaDeHoje = () => new Intl.DateTimeFormat("en-CA", { timeZone: "America/Sao_Paulo" }).format(new Date());
 
-export const dicaDoDia = (meta, dia = diaDeHoje()) => {
-    const lista = listaDaMeta(meta);
+export const dicaDoDia = (meta, dia = diaDeHoje(), recomposicao = false) => {
+    // Na recomposição corporal não há superávit: ficam de fora as dicas de comer mais calorias
+    const lista = listaDaMeta(meta).filter((d) => !recomposicao || !/calorias|calóricos|densos/.test(d.destaque + d.extra));
     return lista[Math.floor(Date.parse(`${dia}T00:00:00Z`) / 86400000) % lista.length];
 };

@@ -84,7 +84,7 @@ const Analise = ({ children }) => (
 );
 
 const RadarPronto = ({ perfil, children }) => {
-    const dica = dicaDoDia(perfil.meta);
+    const dica = dicaDoDia(perfil.meta, undefined, Boolean(perfil.ajusteObjetivo));
     return (
         <>
             <Foco foco={dica.destaque} dica={`${dica.extra}.`} />
