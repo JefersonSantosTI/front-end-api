@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { nomeExercicio } from './nomeExercicio';
 
 // =========================================================================
 // 📈 GRÁFICO DE EVOLUÇÃO DE CARGA (SVG puro, sem biblioteca nova)
@@ -185,7 +186,7 @@ export function GraficoCargaPorExercicio({ historico = [] }) {
                         onClick={() => setEscolhido(nome)}
                         className={`shrink-0 h-8 px-3 rounded-lg text-xs font-semibold transition-colors ${nome === atual ? 'bg-emerald-500/15 text-emerald-400 border border-emerald-500/40' : 'bg-neutral-800 text-neutral-400 border border-transparent hover:border-white/10'}`}
                     >
-                        {nome}
+                        {nomeExercicio(nome)}
                     </button>
                 ))}
             </div>
