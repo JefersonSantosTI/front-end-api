@@ -22,6 +22,8 @@ import { abrirExercicioVisual } from "./components/visual";
 import { API_URL, VAPID_PUBLIC_KEY } from "./config";
 import { urlBase64ToUint8Array, metaAguaEmMl, previaLembretes, litros } from "./components/lembreteAgua";
 import CartaoAguaUsuario from "./components/CartaoAguaUsuario";
+import FilaRevisao from "./components/FilaRevisao";
+import { planoParaRevisar } from "./components/rascunhoPlano";
 import RadarIA from "./components/RadarIA";
 
 // =========================================================
@@ -406,6 +408,7 @@ function App() {
 
     // eslint-disable-next-line no-unused-vars
     const [modalDobrasAberto, setModalDobrasAberto] = useState(false);
+    const [revisandoPlanoId, setRevisandoPlanoId] = useState(null); // aluno com aprovação/rejeição em andamento
 
     // eslint-disable-next-line no-unused-vars
     const [dobrasForm, setDobrasForm] = useState({ triceps: '', torax: '', subescapular: '', axilar: '', iliaca: '', abdominal: '', coxa: '' });
@@ -534,7 +537,7 @@ function App() {
     const carregarAlunosAssessoria = useCallback(async () => {
         if (!personalLogado || !personalLogado._id) return;
         try {
-            const response = await fetch(`${API_URL}/personal/alunos?personalId=${personalLogado._id}`);
+            const response = await fetch(`${API_URL}/personal/alunos?personalId=${personalLogado._id}&rascunho=1`);
             if (response.ok) {
                 const dados = await response.json();
                 setAlunosPersonal(dados);
@@ -896,10 +899,13 @@ function App() {
                             lesoes: alunoEditandoPerfil.lesoes,
                             // Atualiza os dados da IA
                             statusTreino: "Rascunho IA",
-                            treinoSemanal: dadosGerados.treinoSemanal,
-                            dietaPrescrita: dadosGerados.dietaPrescrita,
-                            metaAgua: dadosGerados.metaAgua,
-                            resumoIA: dadosGerados.resumoIA,
+                            // O plano atual do aluno não muda: o novo espera na fila de revisão
+                            ...(dadosGerados.planoRascunho ? { planoRascunho: dadosGerados.planoRascunho } : {
+                                treinoSemanal: dadosGerados.treinoSemanal,
+                                dietaPrescrita: dadosGerados.dietaPrescrita,
+                                metaAgua: dadosGerados.metaAgua,
+                                resumoIA: dadosGerados.resumoIA,
+                            }),
                             medidas: alunoEditandoPerfil.medidas
                         };
                     }
@@ -909,7 +915,7 @@ function App() {
                 const alertas = dadosGerados.resumoIA?.alertas || [];
                 alert(`✅ Sucesso Coach! A IA leu a nova biometria, calculou os macros e montou a estrutura do ${alunoEditandoPerfil.nome}.` +
                     (alertas.length ? `\n\n⚠️ Atenção:\n- ${alertas.join("\n- ")}` : "") +
-                    `\n\nRevise em "Revisar Plano IA" antes de enviar ao aluno.`);
+                    `\n\nO plano está em "Planos para revisar". O aluno só vê depois que você aprovar.`);
                 setObservacoesIA("");
                 setAlunoEditandoPerfil(null); // Fecha o modal
             } else {
@@ -923,7 +929,30 @@ function App() {
         }
     };
 
-    const abrirGeradorTreino = (aluno) => {
+    // Fila de revisão: aprovar publica o plano da IA para o aluno; rejeitar mantém o plano atual
+    const decidirPlanoIA = async (aluno, acao) => {
+        const alunoId = aluno.id || aluno._id;
+        if (acao === "rejeitar" && !confirm(`Rejeitar o plano da IA para ${aluno.nome}? O plano atual do aluno não muda.`)) return;
+        setRevisandoPlanoId(alunoId);
+        try {
+            const response = await fetch(`${API_URL}/aluno/${alunoId}/${acao}-plano`, {
+                method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ geradoEm: aluno.planoRascunho?.geradoEm })
+            });
+            const data = await response.json().catch(() => ({}));
+            if (!response.ok) {
+                alert(data.mensagem || "Não foi possível salvar. Tente de novo.");
+                if (response.status === 409) carregarAlunosAssessoria();
+                return;
+            }
+            setAlunosPersonal(prev => prev.map(a => (a.id === alunoId || a._id === alunoId)
+                ? { ...a, statusTreino: data.statusTreino, treinoSemanal: data.treinoSemanal, dietaPrescrita: data.dietaPrescrita, metaAgua: data.metaAgua, resumoIA: data.resumoIA, planoRascunho: null }
+                : a));
+        } catch { alert("Erro de conexão ao salvar a revisão."); }
+        finally { setRevisandoPlanoId(null); }
+    };
+
+    const abrirGeradorTreino = (alunoDaLista) => {
+        const aluno = planoParaRevisar(alunoDaLista); // com rascunho da IA, o editor abre o rascunho
         setAlunoEmEdicao(aluno);
         if (aluno.treinoSemanal && aluno.treinoSemanal.length > 0) {
             setTreinoForm(montarSemanaCompleta(aluno.treinoSemanal));
@@ -969,7 +998,7 @@ function App() {
                 method: "POST", headers: { "Content-Type": "application/json" }, body: JSON.stringify({ treinoSemanal: treinoLimpo, dietaPrescrita: dietaLimpa, metaAgua: aguaForm })
             });
             if (response.ok) {
-                setAlunosPersonal(prev => prev.map(a => (a.id === alunoId || a._id === alunoId) ? { ...a, statusTreino: "Enviado", treinoSemanal: treinoLimpo, dietaPrescrita: dietaLimpa, metaAgua: aguaForm } : a));
+                setAlunosPersonal(prev => prev.map(a => (a.id === alunoId || a._id === alunoId) ? { ...a, statusTreino: "Enviado", treinoSemanal: treinoLimpo, dietaPrescrita: dietaLimpa, metaAgua: aguaForm, resumoIA: alunoEmEdicao.resumoIA, planoRascunho: null } : a));
                 alert(`Plano Semanal aplicado para ${alunoEmEdicao.nome}!`);
                 setAlunoEmEdicao(null);
             } else {
@@ -1020,7 +1049,8 @@ function App() {
 
         setAlunoEditandoPerfil(prev => prev ? {
             ...prev,
-            medidas: { ...prev.medidas, percentualGordura: bf.toFixed(1) }
+            medidas: { ...prev.medidas, percentualGordura: bf.toFixed(1) },
+            dobras: { triceps: tr, torax: to, subescapular: sub, axilar: ax, iliaca: il, abdominal: ab, coxa: co } // vai para o histórico de avaliações
         } : prev);
 
         alert(`✅ Avaliação concluída!\n\nPercentual de Gordura Estimado: ${bf.toFixed(1)}%\n\nO valor foi adicionado à ficha do aluno. Clique em "Salvar" para confirmar.`);
@@ -1703,7 +1733,9 @@ function App() {
                             if (res.ok) {
                                 alert(data.planoPendente
                                     ? "✅ Cadastro concluído! Seu personal vai finalizar seu plano em breve. Entre no Portal do Aluno com seu WhatsApp."
-                                    : "🎉 Análise concluída! Sua ficha já está na mesa do Personal. Entre no Portal do Aluno com seu WhatsApp.");
+                                    : (data.emRevisao
+                                        ? "🎉 Análise concluída! Seu personal vai revisar o plano. Assim que ele aprovar, treino e dieta aparecem no Portal do Aluno."
+                                        : "🎉 Análise concluída! Sua ficha já está na mesa do Personal. Entre no Portal do Aluno com seu WhatsApp."));
                                 // ✅ Vai direto para o Portal do Aluno com o WhatsApp preenchido
                                 // (antes recarregava e, no navegador do personal, abria o painel dele)
                                 window.history.replaceState({}, "", CAMINHO_PRO); // ✅ fica no app PRO (aluno)
@@ -2518,6 +2550,15 @@ function App() {
                         )}
                     </section>
 
+                    {/* FILA DE REVISÃO: planos da IA esperando o personal */}
+                    <FilaRevisao
+                        alunos={alunosPersonal}
+                        ocupadoId={revisandoPlanoId}
+                        onRevisar={abrirGeradorTreino}
+                        onAprovar={(aluno) => decidirPlanoIA(aluno, "aprovar")}
+                        onRejeitar={(aluno) => decidirPlanoIA(aluno, "rejeitar")}
+                    />
+
                     {/* CARTEIRA DE CLIENTES */}
                     <section className="flex flex-col gap-4">
                         <div className="flex flex-col sm:flex-row justify-between items-start sm:items-center gap-3">
@@ -3295,6 +3336,14 @@ function App() {
                 </header>
 
                 <main className="w-full max-w-md mx-auto flex-1 space-y-4 pb-36">
+                    {/* Sem plano aprovado ainda: explica por que a tela está vazia */}
+                    {!alunoLogado?.dietaPrescrita?.length && !alunoLogado?.treinoSemanal?.some(d => d.exercicios?.length) && (
+                        <section className="bg-blue-500/10 border border-blue-500/30 rounded-2xl p-4">
+                            <p className="text-sm font-semibold text-neutral-50">{alunoLogado?.statusTreino === "Rascunho IA" ? "Seu plano está em revisão" : "Seu plano está sendo preparado"}</p>
+                            <p className="text-sm text-neutral-300 mt-1">Treino, dieta e meta de água aparecem aqui assim que seu personal aprovar.</p>
+                        </section>
+                    )}
+
                     {/* RESUMO DO DIA: treino, água e check-ins num relance (toque leva à seção) */}
                     {(() => {
                         const nomeHoje = new Date().toLocaleDateString("pt-BR", { weekday: 'long' }).toLowerCase();
