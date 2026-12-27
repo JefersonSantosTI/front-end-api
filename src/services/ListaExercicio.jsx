@@ -1,8 +1,10 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import AvisoAjuste from "../components/AvisoAjuste";
 import { nomeExercicio } from "../components/nomeExercicio";
+import DicaAltura from "../components/DicaAltura";
+import { alturaValida, parseAltura, AVISO_ALTURA } from "../components/altura";
 
-const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, treinoIA }) => {
+const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, treinoIA, aoReavaliar, aoAbrirChat }) => {
   const [etapaIA, setEtapaIA] = useState('escolher_objetivo');
   const [treinoFixosAtivo, setTreinoFixosAtivo] = useState('A');
   const [carregandoIA, setCarregandoIA] = useState(false);
@@ -15,9 +17,12 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
   // ✅ Reavaliação: atualiza peso/objetivo/dias/lesões antes de gerar o treino novo
   const [reavaliacao, setReavaliacao] = useState(null);
   const [resultadoReavaliacao, setResultadoReavaliacao] = useState(null);
+  // O treino novo já está na tela: quando o painel relê a conta, não pode fechar o "antes e depois"
+  const reavaliouRef = useRef(false);
   const abrirReavaliacao = () => {
     setReavaliacao({
       peso: String(perfil?.peso || "").replace(".", ","),
+      altura: Number(perfil?.altura) > 0 ? String(perfil.altura).replace(".", ",") : "",
       meta: /hipertrof/i.test(perfil?.meta) ? "Hipertrofia" : /manuten/i.test(perfil?.meta) ? "Manutenção" : "Emagrecimento",
       diasTreino: String(perfil?.diasTreino || "5").match(/\d+/)?.[0] || "5",
       nivel: perfil?.nivel || "Intermediário",
@@ -33,12 +38,13 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
 
   const enviarReavaliacao = async (e) => {
     e.preventDefault();
+    if (!alturaValida(reavaliacao.altura)) return alert(AVISO_ALTURA);
     setCarregandoIA(true);
     try {
       const response = await fetch(`${API_URL}/usuarios/reavaliar`, {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ whatsapp, ...reavaliacao, diasTreino: `${reavaliacao.diasTreino}` })
+        body: JSON.stringify({ whatsapp, ...reavaliacao, altura: parseAltura(reavaliacao.altura), diasTreino: `${reavaliacao.diasTreino}` })
       });
       const dados = await response.json().catch(() => ({}));
       if (!response.ok || !Array.isArray(dados.treinoSemanal)) return alert(dados.erro || "Não foi possível reavaliar agora.");
@@ -48,6 +54,8 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
       setDiaSelecionado(temHoje ? diaAtualSistema : dados.treinoSemanal[0]?.dia);
       setResultadoReavaliacao(dados);
       setEtapaIA('resultado_reavaliacao');
+      reavaliouRef.current = true;
+      aoReavaliar?.(); // água, IMC, calorias, radar e chat passam a usar os dados novos na hora
     } catch { alert("Erro de conexão."); } finally { setCarregandoIA(false); }
   };
   const [diaSelecionado, setDiaSelecionado] = useState("");
@@ -56,6 +64,7 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
   const diaAtualSistema = diasSemanas[new Date().getDay()];
 
   useEffect(() => {
+    if (reavaliouRef.current) return;
     // ✅ Só aceita lista de dias (antes podia chegar um TEXTO do chat e a tela quebrava no .find)
     if (modalidade === 'ia' && Array.isArray(treinoIA) && treinoIA.length > 0) {
       setPlanoSemanalIA(treinoIA);
@@ -197,13 +206,21 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
           <div className="text-center">
             <div className={`text-5xl mb-2 ${carregandoIA ? 'animate-pulse' : ''}`}>📋</div>
             <h2 className="text-xl font-black uppercase tracking-tighter">{carregandoIA ? "Recalculando seu plano..." : "Reavaliação"}</h2>
-            <p className="text-xs text-neutral-400 mt-1">Atualize seus dados: a IA recalcula calorias, água e monta um treino novo.</p>
+            <p className="text-xs text-neutral-400 mt-1">Atualize seus dados: a IA recalcula calorias e água, monta um treino novo e atualiza o radar e o cardápio.</p>
           </div>
 
           <label className="text-[11px] font-black uppercase text-neutral-400">Peso de hoje (kg)
             <input required inputMode="decimal" value={reavaliacao.peso} onChange={e => setReavaliacao({ ...reavaliacao, peso: e.target.value })}
               className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white text-lg font-black text-center outline-none focus:border-emerald-500" placeholder="Ex.: 95,4" />
           </label>
+
+          <div>
+            <label className="text-[11px] font-black uppercase text-neutral-400">Altura
+              <input required inputMode="decimal" value={reavaliacao.altura} onChange={e => setReavaliacao({ ...reavaliacao, altura: e.target.value })}
+                className="mt-1 w-full bg-neutral-800 border border-white/5 rounded-xl p-3 text-white text-lg font-black text-center outline-none focus:border-emerald-500" placeholder="1,60 ou 160" />
+            </label>
+            <DicaAltura altura={reavaliacao.altura} />
+          </div>
 
           <div>
             <p className="text-[11px] font-black uppercase text-neutral-400 mb-1">Objetivo agora</p>
@@ -295,8 +312,15 @@ const ListaExercicios = ({ whatsapp, aoFechar, API_URL, modalidade, perfil, trei
           {resultadoReavaliacao.exerciciosRemovidosPorLesao?.length > 0 && (
             <p className="text-[11px] text-amber-300 font-bold">🩹 Evitados por lesão: {resultadoReavaliacao.exerciciosRemovidosPorLesao.join(", ")}</p>
           )}
-          <p className="text-[11px] text-neutral-400">🍽️ Para o cardápio novo, abra o <b>Chat & Consultoria</b> e peça: "monte meu cardápio novo". Ele já usa o peso e o objetivo atualizados.</p>
+          {resultadoReavaliacao.cardapioPendente ? (
+            <p className="text-[11px] text-neutral-400">🍽️ Seu cardápio também vai mudar: abra o <b>Chat & Consultoria</b> e a IA já monta o novo com estes dados, sem você precisar pedir.</p>
+          ) : (
+            <p className="text-[11px] text-neutral-400">🍽️ Para o cardápio novo, abra o <b>Chat & Consultoria</b> e peça: "monte meu cardápio novo". Ele já usa o peso e o objetivo atualizados.</p>
+          )}
           <button onClick={() => setEtapaIA('treino_ia')} className="w-full h-12 bg-emerald-500 text-neutral-950 rounded-xl font-semibold uppercase shadow-lg shadow-emerald-500/20 active:scale-95 transition-all">🏋️ Ver meu novo treino</button>
+          {aoAbrirChat && (
+            <button type="button" onClick={() => aoAbrirChat(resultadoReavaliacao.cardapioPendente ? "" : "Monte meu cardápio novo")} className="w-full h-12 bg-neutral-800 border border-white/5 text-neutral-50 rounded-xl font-semibold uppercase active:scale-95 transition-all">🍽️ Ver meu novo cardápio</button>
+          )}
         </div>
       ) : modalidade === 'ia' && etapaIA === 'escolher_objetivo' ? (
         <div className="flex-1 flex flex-col justify-center gap-6">
