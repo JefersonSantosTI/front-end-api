@@ -436,7 +436,7 @@ function App() {
 
     const [perfil, setPerfil] = useState({
         nome: "Guerreiro(a)", peso: "", altura: "", idade: "", meta: "Emagrecimento",
-        genero: "Masculino", nivel: "Intermediário", diasTreino: "5", horarioTreino: "", trabalhoInicio: "", trabalhoFim: "", rotinaDia: "", restricoes: "", lesoes: "",
+        genero: "", nivel: "Intermediário", diasTreino: "5", horarioTreino: "", trabalhoInicio: "", trabalhoFim: "", rotinaDia: "", restricoes: "", lesoes: "",
         imc: "0", tmb: "0", faltam: "0"
     });
 
@@ -584,7 +584,7 @@ function App() {
                     // ✅ Depois de uma reavaliação, o painel já mostra peso, objetivo, dias, nível e lesões novos
                     setPerfil(prev => ({
                         ...prev, nome: dados.nome || prev.nome, peso: String(dados.peso), altura: String(dados.altura), meta: dados.meta || prev.meta,
-                        nivel: dados.nivel || prev.nivel, diasTreino: dados.diasTreino || prev.diasTreino,
+                        genero: dados.genero || prev.genero, nivel: dados.nivel || prev.nivel, diasTreino: dados.diasTreino || prev.diasTreino,
                         horarioTreino: dados.horarioTreino ?? prev.horarioTreino, trabalhoInicio: dados.trabalhoInicio ?? prev.trabalhoInicio, trabalhoFim: dados.trabalhoFim ?? prev.trabalhoFim, rotinaDia: dados.rotinaDia ?? prev.rotinaDia, lesoes: dados.lesoes ?? prev.lesoes,
                         ...saude, ...numerosDoServidor(dados)
                     }));
@@ -616,7 +616,7 @@ function App() {
                 const saude = calcularSaude(dados.peso, dados.altura, dados.idade, dados.genero);
                 setPerfil({
                     nome: dados.nome || "Guerreiro(a)", peso: String(dados.peso), altura: String(dados.altura), idade: String(dados.idade || 25),
-                    meta: dados.meta || "Emagrecimento", genero: dados.genero || "Masculino", nivel: dados.nivel || "Intermediário",
+                    meta: dados.meta || "Emagrecimento", genero: dados.genero || "", nivel: dados.nivel || "Intermediário",
                     diasTreino: dados.diasTreino || "5", horarioTreino: dados.horarioTreino || "", trabalhoInicio: dados.trabalhoInicio || "", trabalhoFim: dados.trabalhoFim || "", rotinaDia: dados.rotinaDia || "", restricoes: dados.restricoes || "", lesoes: dados.lesoes || "", ...saude, ...numerosDoServidor(dados)
                 });
                 setIsVip(dados.pago === true);
@@ -1049,7 +1049,8 @@ function App() {
 
         const soma7 = tr + to + sub + ax + il + ab + co;
         const idade = parseInt(alunoEditandoPerfil?.idade || perfil.idade) || 25;
-        const genero = alunoEditandoPerfil?.genero || perfil.genero || 'Masculino';
+        const genero = alunoEditandoPerfil?.genero || perfil.genero;
+        if (!genero) return alert("Escolha o gênero na ficha do aluno: a fórmula das dobras é diferente para homem e mulher.");
 
         if (soma7 === 0) return alert("Preencha ao menos uma dobra para calcular.");
 
@@ -2009,7 +2010,7 @@ function App() {
                                 <div className="space-y-1">
                                     <label className="text-xs font-semibold uppercase tracking-wide text-neutral-400 ml-1">Gênero Biológico</label>
                                     <select required className={`${inputBase} font-medium cursor-pointer`} value={perfil.genero} onChange={(e) => setPerfil({ ...perfil, genero: e.target.value })}>
-                                        <option value="Masculino">Masculino</option><option value="Feminino">Feminino</option>
+                                        <option value="">Selecione...</option><option value="Masculino">Masculino</option><option value="Feminino">Feminino</option>
                                     </select>
                                 </div>
                                 <div className="space-y-1">
@@ -2700,7 +2701,7 @@ function App() {
                                                     peso: aluno.peso ?? "",
                                                     altura: aluno.altura ?? "",
                                                     idade: aluno.idade ?? "",
-                                                    genero: aluno.genero ?? "Masculino",
+                                                    genero: aluno.genero || "",
                                                     objetivo: aluno.objetivo ?? aluno.meta ?? "Emagrecimento",
                                                     nivel: aluno.nivel ?? "Intermediário",
                                                     diasTreino: aluno.diasTreino ?? "5",
@@ -2787,6 +2788,9 @@ function App() {
                                         </div>
                                         <AvisoAjuste ajuste={alunoEmEdicao.resumoIA.ajusteObjetivo} />
                                         <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Estratégia:</strong> {alunoEmEdicao.resumoIA.estrategiaNutricional}{alunoEmEdicao.resumoIA.estrategiaTreino ? ` · ${alunoEmEdicao.resumoIA.estrategiaTreino}` : ""}</p>
+                                        {alunoEmEdicao.resumoIA.enfaseTreino?.seriesPorGrupo && (
+                                            <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Ênfase do treino da IA ({alunoEmEdicao.resumoIA.enfaseTreino.genero}):</strong> {alunoEmEdicao.resumoIA.enfaseTreino.percentualInferiores}% inferiores e {alunoEmEdicao.resumoIA.enfaseTreino.percentualSuperiores}% superiores. Séries na semana: {Object.entries(alunoEmEdicao.resumoIA.enfaseTreino.seriesPorGrupo).map(([grupo, series]) => `${grupo} ${series}`).join(" · ")}</p>
+                                        )}
                                         {alunoEmEdicao.resumoIA.totaisPorOpcao?.length > 0 && (
                                             <p className="text-xs text-neutral-400 font-medium"><strong className="text-neutral-200">Soma do dia no plano da IA:</strong> {alunoEmEdicao.resumoIA.totaisPorOpcao.map(t => `opção ${t.opcao}: ${t.kcal} kcal e ${t.proteinas}g de proteína`).join(" · ")}</p>
                                         )}
@@ -2920,7 +2924,8 @@ function App() {
                                 <div className="grid grid-cols-2 gap-4">
                                     <div className="space-y-1.5">
                                         <label className="text-xs font-bold uppercase tracking-wider text-neutral-400 ml-1">Gênero</label>
-                                        <select className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.genero} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, genero: e.target.value })}>
+                                        <select required className="w-full bg-neutral-800/70 border border-white/10 h-12 px-4 rounded-xl text-sm font-bold text-neutral-50 outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/30 transition-colors" value={alunoEditandoPerfil.genero} onChange={e => setAlunoEditandoPerfil({ ...alunoEditandoPerfil, genero: e.target.value })}>
+                                            <option value="">Selecione...</option>
                                             <option value="Masculino">Masculino</option>
                                             <option value="Feminino">Feminino</option>
                                         </select>
