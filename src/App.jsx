@@ -372,6 +372,7 @@ function App() {
     const [abaAtiva, setAbaAtiva] = useState(() => localStorage.getItem("treino_fit_aba") || "home");
     const [perguntaInicialChat, setPerguntaInicialChat] = useState("");
     const [isVip, setIsVip] = useState(false);
+    const [vipExpiraEm, setVipExpiraEm] = useState(null); // ✅ data em que o Premium vence (para o aviso de renovação)
     const [treinoIAPescado, setTreinoIAPescado] = useState(null);
     const [bloqueado, setBloqueado] = useState(false);
     const [modalidadeAberta, setModalidadeAberta] = useState(null);
@@ -578,6 +579,7 @@ function App() {
             if (response.ok) {
                 const dados = await response.json();
                 setIsVip(dados.pago === true);
+                setVipExpiraEm(dados.expiraEm || null);
                 if (dados.treinoIA) setTreinoIAPescado(dados.treinoIA);
                 if (dados.peso) {
                     const saude = calcularSaude(dados.peso, dados.altura, dados.idade, dados.genero);
@@ -620,6 +622,7 @@ function App() {
                     diasTreino: dados.diasTreino || "5", horarioTreino: dados.horarioTreino || "", trabalhoInicio: dados.trabalhoInicio || "", trabalhoFim: dados.trabalhoFim || "", rotinaDia: dados.rotinaDia || "", restricoes: dados.restricoes || "", lesoes: dados.lesoes || "", ...saude, ...numerosDoServidor(dados)
                 });
                 setIsVip(dados.pago === true);
+                setVipExpiraEm(dados.expiraEm || null);
                 setTreinoIAPescado(dados.treinoIA || null);
             };
 
@@ -2054,7 +2057,7 @@ function App() {
     );
 
     const renderHome = ({
-        abaAtiva, setAbaAtiva, perfil, isVip, setBloqueado, handleSair,
+        abaAtiva, setAbaAtiva, perfil, isVip, vipExpiraEm, setBloqueado, handleSair,
         usuario, API_URL, atualizarStatusVIP, modalidadeAberta, setModalidadeAberta,
         treinoIAPescado, setTreinoIAPescado, bloqueado,
     }) => (
@@ -2105,6 +2108,32 @@ function App() {
                             </Reativo>
                         </div>
                     </header>
+
+                    {/* ⏳ AVISO DE VENCIMENTO: 7 dias antes de vencer e depois que venceu */}
+                    {(() => {
+                        if (!vipExpiraEm) return null;
+                        const fim = new Date(vipExpiraEm);
+                        if (isNaN(fim)) return null;
+                        const dias = Math.ceil((fim.getTime() - Date.now()) / 86400000);
+                        const data = fim.toLocaleDateString("pt-BR", { day: '2-digit', month: '2-digit' });
+                        let texto = null;
+                        if (isVip && dias > 0 && dias <= 7) {
+                            texto = dias === 1 ? `Seu plano Premium vence amanhã (${data}).` : `Seu plano Premium vence em ${dias} dias (${data}).`;
+                        } else if (!isVip && dias <= 0) {
+                            texto = `Seu plano Premium venceu em ${data}.`;
+                        }
+                        if (!texto) return null;
+                        return (
+                            <div role="status" className="mb-4 flex items-center justify-between gap-3 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-4">
+                                <p className="text-sm font-semibold text-amber-300">
+                                    ⏳ {texto} <span className="font-medium text-amber-200/80">{isVip ? "Renove agora: os dias novos são somados aos que faltam." : "Renove para liberar a IA, o cardápio e o treino de novo."}</span>
+                                </p>
+                                <button type="button" onClick={() => setBloqueado(true)} className="h-11 shrink-0 rounded-xl bg-amber-400 px-4 text-xs font-bold uppercase tracking-wide text-neutral-950 active:scale-95 hover:bg-amber-300 transition-colors">
+                                    Renovar
+                                </button>
+                            </div>
+                        );
+                    })()}
 
                     {/* SUA SEMANA: tira com os 7 dias, bolinha onde tem treino e hoje em destaque */}
                     {(() => {
@@ -2490,7 +2519,7 @@ function App() {
 
     if (etapa === "home") {
         return renderHome({
-            abaAtiva, setAbaAtiva, perfil, isVip, setBloqueado, handleSair,
+            abaAtiva, setAbaAtiva, perfil, isVip, vipExpiraEm, setBloqueado, handleSair,
             usuario, API_URL, atualizarStatusVIP, modalidadeAberta, setModalidadeAberta,
             treinoIAPescado, setTreinoIAPescado, bloqueado,
         });
