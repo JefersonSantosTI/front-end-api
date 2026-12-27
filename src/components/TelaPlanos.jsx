@@ -169,7 +169,9 @@ const TelaPlanos = ({ emailDoUsuario, whatsappDoUsuario }) => {
                                 <span className="text-4xl font-bold tabular-nums text-neutral-50">R$ {plano.precoMensal}</span>
                                 <span className="text-neutral-400 font-medium text-base"> /mês</span>
                             </div>
-                            <p className="text-xs font-medium text-neutral-400 mb-6 uppercase tracking-wide">Pagamento único de R$ {plano.total}</p>
+                            <p className="text-xs font-medium text-neutral-400 mb-1 uppercase tracking-wide">Pagamento único de R$ {plano.total} à vista</p>
+                            {/* ✅ Deixa claro que o "/mês" é só a divisão do valor à vista */}
+                            <p className="text-[11px] text-neutral-500 mb-6">No PIX ou cartão (equivale a R$ {plano.precoMensal}/mês). Parcelado no cartão pode ter juros.</p>
                         </div>
 
                         <ul className="text-left text-sm font-medium space-y-3 mb-6 text-neutral-200">
