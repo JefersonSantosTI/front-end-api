@@ -1,6 +1,6 @@
 import { useState } from "react"
 
-const ChatBox = ({ onEnviarMensagem, desabilitado, textoInicial }) => {
+const ChatBox = ({ onEnviarMensagem, desabilitado, textoInicial, aguardando }) => {
     // Atalhos do Radar da IA: o campo já nasce preenchido (sem enviar)
     const [mensagem, setMensagem] = useState(textoInicial || '')
 
@@ -19,7 +19,7 @@ const ChatBox = ({ onEnviarMensagem, desabilitado, textoInicial }) => {
                     rows={1}
                     value={mensagem}
                     onChange={(e) => setMensagem(e.target.value)}
-                    placeholder={desabilitado ? "FAÇA O UPGRADE PARA CONTINUAR 🔒" : "Pergunte sobre treino ou dieta..."}
+                    placeholder={aguardando ? "Aguarde a resposta da IA..." : desabilitado ? "FAÇA O UPGRADE PARA CONTINUAR 🔒" : "Pergunte sobre treino ou dieta..."}
                     disabled={desabilitado}
                     className={`flex-1 px-4 py-3 rounded-2xl outline-none text-base font-medium transition-all border resize-none min-h-[48px] max-h-[150px]
                         ${desabilitado
@@ -37,7 +37,7 @@ const ChatBox = ({ onEnviarMensagem, desabilitado, textoInicial }) => {
                             : 'bg-emerald-500 text-neutral-950 hover:bg-emerald-400 active:scale-95 shadow-emerald-500/10'
                         }`}
                 >
-                    {desabilitado ? "🔒" : "Enviar"}
+                    {aguardando ? "..." : desabilitado ? "🔒" : "Enviar"}
                 </button>
             </form>
         </div>

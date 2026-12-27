@@ -351,7 +351,7 @@ const opcoesDaRefeicao = (ref) => {
 
 // ✅ Números calculados no servidor (os mesmos que a IA usa no chat e na dieta)
 const numerosDoServidor = (dados) => dados?.plano
-    ? { tmb: String(dados.plano.tmb), caloriasIA: dados.plano.calorias, ajusteObjetivo: dados.plano.ajusteObjetivo || null }
+    ? { tmb: String(dados.plano.tmb), caloriasIA: dados.plano.calorias, ajusteObjetivo: dados.plano.ajusteObjetivo || null, cardapioPendente: Boolean(dados.cardapioPendente) }
     : {};
 
 // 👋 Saudação do topo conforme a hora do aparelho
@@ -588,6 +588,10 @@ function App() {
                         horarioTreino: dados.horarioTreino ?? prev.horarioTreino, trabalhoInicio: dados.trabalhoInicio ?? prev.trabalhoInicio, trabalhoFim: dados.trabalhoFim ?? prev.trabalhoFim, rotinaDia: dados.rotinaDia ?? prev.rotinaDia, lesoes: dados.lesoes ?? prev.lesoes,
                         ...saude, ...numerosDoServidor(dados)
                     }));
+                    // ⚡ Sem isto, o app reabria com o peso antigo até o servidor responder
+                    try {
+                        localStorage.setItem(CHAVE_CACHE_PERFIL, JSON.stringify({ whats: whatsLimpo, dados }));
+                    } catch { /* memória do navegador cheia: segue sem cache */ }
                 }
             }
         } catch (err) { console.error("Erro ao sincronizar VIP:", err); }
@@ -2433,7 +2437,8 @@ function App() {
                         </Reativo>
                     </div>
 
-                    {modalidadeAberta && <ListaExercicios modalidade={modalidadeAberta} whatsapp={usuario} API_URL={API_URL} perfil={perfil} treinoIA={treinoIAPescado} aoFechar={() => { setModalidadeAberta(null); atualizarStatusVIP(); }} />}
+                    {modalidadeAberta && <ListaExercicios modalidade={modalidadeAberta} whatsapp={usuario} API_URL={API_URL} perfil={perfil} treinoIA={treinoIAPescado} aoFechar={() => { setModalidadeAberta(null); atualizarStatusVIP(); }} aoReavaliar={atualizarStatusVIP}
+                        aoAbrirChat={(pergunta) => { setModalidadeAberta(null); setPerguntaInicialChat(pergunta); setAbaAtiva("chat"); }} />}
                 </div>
             )}
 

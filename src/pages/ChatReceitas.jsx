@@ -8,6 +8,8 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
     const [loading, setLoading] = useState(false);
     const [mensagens, setMensagens] = useState([]);
     const [mostrarBotãoUpgrade, setMostrarBotãoUpgrade] = useState(false);
+    // 🍽️ Depois da reavaliação o servidor refaz o cardápio: "" | "atualizando" | "falhou"
+    const [cardapioNovo, setCardapioNovo] = useState("");
     const scrollRef = useRef(null);
 
     const LIMITE_FREE = 5;
@@ -33,7 +35,7 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
     useEffect(() => {
         const timer = setTimeout(scrollToBottom, 100);
         return () => clearTimeout(timer);
-    }, [mensagens, loading, mostrarBotãoUpgrade]);
+    }, [mensagens, loading, mostrarBotãoUpgrade, cardapioNovo]);
 
     const carregarHistorico = async () => {
         if (!whatsapp) return;
@@ -75,6 +77,25 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
     useEffect(() => {
         carregarHistorico();
     }, [whatsapp, isVip]);
+
+    // 🍽️ Fez a reavaliação? O cardápio novo chega sozinho, com o peso e os horários atualizados
+    const atualizarCardapio = async () => {
+        setCardapioNovo("atualizando");
+        try {
+            const { data } = await api.post("/receitas/atualizar-cardapio", { whatsapp }, { timeout: 150000 });
+            if (data.atualizado) await carregarHistorico();
+            setCardapioNovo("");
+            if (typeof aoAtualizarPerfil === "function") aoAtualizarPerfil();
+        } catch (error) {
+            console.error("Erro ao atualizar cardápio:", error);
+            setCardapioNovo("falhou");
+        }
+    };
+
+    useEffect(() => {
+        if (whatsapp && isVip && perfil?.cardapioPendente) atualizarCardapio();
+        // eslint-disable-next-line react-hooks/exhaustive-deps
+    }, [whatsapp, isVip, perfil?.cardapioPendente]);
 
     const onEnviarMensagem = async (textoDigitado, silencioso = false) => {
         if (!textoDigitado.trim()) return;
@@ -142,7 +163,20 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
             <main className="flex-1 relative overflow-hidden bg-neutral-950">
                 <div className="absolute inset-0 overflow-y-auto px-4 py-4 z-10 custom-scrollbar">
                     <div className="max-w-2xl mx-auto w-full pb-10">
-                        <ListaMessagens mensagens={mensagens} loading={loading} />
+                        <ListaMessagens mensagens={mensagens} loading={loading || cardapioNovo === "atualizando"} />
+
+                        {cardapioNovo === "atualizando" && (
+                            <div role="status" className="mt-4 rounded-2xl bg-emerald-500/10 border border-emerald-500/25 px-4 py-3">
+                                <p className="text-sm font-semibold text-emerald-300">Atualizando seu cardápio{perfil?.peso ? ` para ${String(perfil.peso).replace(".", ",")} kg` : ""}...</p>
+                                <p className="text-xs text-neutral-400 mt-0.5 leading-relaxed">Você fez a reavaliação, então a IA está refazendo as refeições. Pode levar cerca de 1 minuto.</p>
+                            </div>
+                        )}
+                        {cardapioNovo === "falhou" && (
+                            <div role="alert" className="mt-4 rounded-2xl bg-amber-400/10 border border-amber-400/20 px-4 py-3">
+                                <p className="text-sm font-medium text-amber-300">O cardápio novo ainda não ficou pronto.</p>
+                                <button type="button" onClick={atualizarCardapio} className="mt-2 h-11 px-4 rounded-xl bg-neutral-800 border border-white/5 text-sm font-semibold text-neutral-50 active:scale-95 transition-all">Tentar de novo</button>
+                            </div>
+                        )}
 
                         {mostrarBotãoUpgrade && !isVip && (
                             <div className="w-full mt-6 flex flex-col items-center animate-in zoom-in duration-300">
@@ -163,7 +197,8 @@ const ChatReceitas = ({ whatsapp, isVip, aoPedirUpgrade, aoAtualizarPerfil, setT
                 <div className="max-w-2xl mx-auto">
                     <ChatBox
                         onEnviarMensagem={onEnviarMensagem}
-                        desabilitado={loading || (mostrarBotãoUpgrade && !isVip)}
+                        desabilitado={loading || cardapioNovo === "atualizando" || (mostrarBotãoUpgrade && !isVip)}
+                        aguardando={(loading || cardapioNovo === "atualizando") && !(mostrarBotãoUpgrade && !isVip)}
                         textoInicial={perguntaInicial}
                     />
                 </div>

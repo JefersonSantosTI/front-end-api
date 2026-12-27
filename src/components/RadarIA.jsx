@@ -127,21 +127,27 @@ const buscarRadar = async (whatsapp, sinal) => {
 };
 
 const RadarInteligente = ({ perfil, whatsapp, aoPerderPlano }) => {
-    const [dados, setDados] = useState(null); // { data, radar, sinais }
+    const [dados, setDados] = useState(null); // { data, radar, sinais, chave }
     const [carregando, setCarregando] = useState(true);
     const [dia, setDia] = useState(diaDeHoje);
 
-    // Busca ao abrir, quando vira o dia e quando o objetivo muda (reavaliação)
+    // Mudou peso, objetivo ou outro dado (reavaliação): a análise na tela ficou velha e é buscada de novo
+    const chave = [
+        perfil.peso, perfil.altura, perfil.idade, perfil.meta, perfil.genero, perfil.nivel, perfil.diasTreino,
+        perfil.horarioTreino, perfil.rotinaDia, perfil.restricoes, perfil.lesoes
+    ].join("|");
+
+    // Busca ao abrir, quando vira o dia e quando os dados da pessoa mudam
     useEffect(() => {
         const controle = new AbortController();
         buscarRadar(whatsapp, controle.signal).then((resposta) => {
             if (!resposta) return;
             if (resposta.semPlano) aoPerderPlano(); // plano venceu: o painel relê a conta e volta para as dicas prontas
-            setDados(resposta.dados);
+            setDados({ ...resposta.dados, chave });
             setCarregando(false);
         });
         return () => controle.abort();
-    }, [whatsapp, aoPerderPlano, perfil.meta, dia]);
+    }, [whatsapp, aoPerderPlano, chave, dia]);
 
     // App ficou aberto e virou o dia: ao voltar para ele, busca a análise nova
     useEffect(() => {
@@ -158,7 +164,7 @@ const RadarInteligente = ({ perfil, whatsapp, aoPerderPlano }) => {
     return (
         <>
             <Cabecalho subtitulo={`Personalizado para ${perfil.meta || "Emagrecimento"}`} comIA />
-            {carregando ? <Carregando /> : radar ? (
+            {carregando || dados?.chave !== chave ? <Carregando /> : radar ? (
                 <>
                     <Foco foco={radar.foco} dica={radar.dica} comIA />
                     {dados.sinais?.length > 0 && <Sinais sinais={dados.sinais} />}
