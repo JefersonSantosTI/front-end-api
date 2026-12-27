@@ -3281,11 +3281,13 @@ function App() {
                                     </div>
                                     <div className="text-right">
                                         <p className="text-2xl font-bold text-emerald-400">R$ 399,00</p>
-                                        <p className="text-xs font-bold text-neutral-400 uppercase font-mono mt-1">Eq. R$ 33,25/mês</p>
+                                        <p className="text-xs font-bold text-neutral-400 uppercase font-mono mt-1">À vista · Eq. R$ 33,25/mês</p>
                                     </div>
                                 </a>
                             </div>
                             <p className="text-xs font-bold text-neutral-500 uppercase font-mono">Liberação automática após o pagamento.</p>
+                            {/* ✅ Deixa claro que o anual é à vista */}
+                            <p className="text-[11px] text-neutral-500 mt-2">Anual: R$ 399 à vista no PIX ou cartão. Parcelado no cartão pode ter juros.</p>
                         </div>
                     </div>
                 )}
